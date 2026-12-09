@@ -25,7 +25,7 @@ Prototypes that turn pages of the Área do Gestor into **widgets** for a configu
 - Listado columns: Tipo de Limite, Ativo Objeto (ticker), Vencimento, Natureza, Nível de Agregação, Limite L1, Limite L2, Free Float.
   Balcão adds: Vértice, Início do Vértice, Fim do Vértice, Possui Barreira.
 - Filters: ticker search (3+ characters), Tipo de Limite, Natureza, Nível de Agregação (+ Vértice and Possui Barreira on Balcão). Export: current query or full database, as CSV, XLSX or TXT.
-- Widgets sit on a grid of up to 12 columns and can be resized from 2 to 12 columns.
+- Widgets sit on a grid of up to 12 columns; each widget has a minimum size in columns that the panel software enforces.
 
 ## Capabilities and Constraints
 
@@ -51,7 +51,7 @@ Prototypes that turn pages of the Área do Gestor into **widgets** for a configu
 1. **Answer the one question first**: "what is the limit of this asset?" must be answerable in seconds from the widget.
 2. **Faithful to the source**: same terms, same data, same semantics as the page; anything new is labeled "sugestão".
 3. **The widget summarizes, the page details**: hand off to the full page instead of rebuilding it.
-4. **Works at any size**: from 2 to 12 columns, degrading by content priority.
+4. **One layout, declared minimum**: each widget declares a minimum column/row size (enforced later by the panel software) and keeps one layout from that minimum up to 12 columns, only stretching.
 
 ## Accessibility & Inclusion
 

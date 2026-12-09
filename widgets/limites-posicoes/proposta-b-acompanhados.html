@@ -10,11 +10,13 @@
 <!--
 @widget-properties
   title:        string                                  = "Ativos acompanhados"
-  colSpan:      2..12                                   = 6
-  rows:         número de linhas de 80px                = 6 (mínimo 4; a lista rola dentro do corpo)
+  minCols:      4                                       (largura mínima: 4 colunas = 448px; o software não deixa reduzir abaixo disso)
+  minRows:      5                                       (altura mínima: 5 linhas de 80px = 384px; o que não cabe vira "Mostrar mais")
+  colSpan:      4..12                                   = 6
+  rows:         5..                                     = 6
   mercado:      "listado" | "balcao"                    = "listado"
   ativos:       string[] (tickers acompanhados)         = ["PETR4","VALE3","ITUB4","BBDC4","WEGE3","3TEN3"]
-  tipo:         string (Tipo de Limite da visão)        = "OPÇÃO AÇÃO"   (a partir de 8 colunas os tipos viram colunas)
+  tipo:         string (Tipo de Limite da visão)        = "OPÇÃO AÇÃO"
   natureza:     "COMPRADO" | "VENDIDO"                  = "COMPRADO"
   nivel:        "AG1".."MERCADO"                        = "AG1"
 -->
@@ -133,14 +135,7 @@ button, input, select { font: inherit; color: inherit; }
 @keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* ───────────── Proposta B: ativos acompanhados ───────────── */
-.v-xs, .v-s, .v-m, .v-l { display: none; }
 .vbar { position: sticky; top: 0; z-index: 2; background: #fff; padding-bottom: 12px; }
-.vsum { display: none; width: 100%; align-items: center; gap: 8px; border: 0; border-radius: 3px 3px 0 0; background: var(--gs-bg-subtle); box-shadow: inset 0 -1px 0 var(--gs-accent-soft); padding: 4px 8px 4px 10px; min-height: 44px; text-align: left; cursor: pointer; }
-.vsum > span { display: grid; min-width: 0; flex: 1; }
-.vsum small { font-size: 11px; line-height: 14px; color: var(--gs-text); }
-.vsum b { font-size: 12px; line-height: 16px; letter-spacing: .6px; color: var(--gs-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vsum svg { flex: none; transition: transform var(--gs-dur-fast) var(--gs-ease); }
-.vbar.open .vsum svg { transform: rotate(180deg); }
 .vctrls { display: flex; gap: 8px; align-items: center; }
 .vctrls .field { flex: 1 1 0; }
 .vctrls .f-nivel { flex: 0 1 150px; }
@@ -148,20 +143,7 @@ button, input, select { font: inherit; color: inherit; }
 .add-row .field { flex: 1; }
 .add-hint { font-size: 12px; line-height: 16px; color: var(--gs-danger); margin: -6px 0 10px; }
 
-.wl { list-style: none; margin: 0; padding: 0; }
-.wl-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); padding-bottom: 6px; border-bottom: 1px solid var(--gs-border); }
-.wl li { border-bottom: 1px solid var(--gs-border); }
-.wl li:last-child { border-bottom: 0; }
-.wl-row { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 9px 0; text-align: left; cursor: pointer; min-height: 44px; }
-.wl-row:hover .tk { color: var(--gs-primary); }
 .tk { font-size: 14px; font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; }
-.wl-row .who { display: grid; min-width: 0; flex: 1; }
-.wl-row .who small { font-size: 11px; line-height: 14px; }
-.wl-row .vals { display: grid; text-align: right; }
-.wl-row .vals b { font-size: 14px; line-height: 20px; color: var(--gs-ink); }
-.wl-row .vals small { font-size: 11px; line-height: 14px; }
-.wl-row > svg { flex: none; color: var(--gs-text); transition: transform var(--gs-dur-fast) var(--gs-ease); }
-.wl-row[aria-expanded=true] > svg { transform: rotate(180deg); }
 .na { color: #9aa1ab; font-weight: 400 !important; }
 
 .levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--gs-border); border: 1px solid var(--gs-border); border-radius: 4px; overflow: hidden; margin: 0 0 12px; }
@@ -195,39 +177,18 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
 @keyframes flash { from { background: #d4f0fa; } to { background: transparent; } }
 .flash .fl { animation: flash 900ms var(--gs-ease); border-radius: 2px; }
 
-@container wg (width < 240px) {
-  .v-xs { display: block; }
-  .wg-head { padding-left: 12px; gap: 8px; }
-  .wg-icon { width: 28px; height: 28px; }
-  .wg-sub, .foot-meta, .h-add { display: none; }
-  .wg-body { padding: 0 12px 12px; }
-  .wg-foot { padding: 0 12px; }
-}
-@container wg (width < 420px) {
-  .levels { grid-template-columns: 1fr; }
-  .levels div { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; }
-  .levels span { flex: 1; }
-  .vbar.open .vctrls .mkt { margin-left: 0; justify-self: start; }
-  .vsum { display: flex; }
-  .vctrls { display: none; }
-  .vbar.open .vctrls { display: grid; gap: 8px; padding-top: 8px; }
-  .vbar.open .nat { justify-content: stretch; } .vbar.open .nat button { flex: 1; }
-}
-@container wg (240px <= width < 420px) { .v-s { display: block; } .foot-meta { display: none; } }
-@container wg (420px <= width < 760px) { .v-m { display: block; } }
-@container wg (width >= 760px) { .v-l { display: block; } .vctrls .f-vtipo { display: none; } .vctrls { justify-content: flex-start; } .vctrls .f-nivel { flex: 0 0 180px; } }
-@container wg (width < 1100px) { .xl-only { display: none; } }
-@container wg (420px <= width < 560px) { .tbl .ff { display: none; } }
-@container wg (420px <= width < 760px) { .vctrls { flex-wrap: wrap; } .vctrls .f-vtipo, .vctrls .f-nivel { flex: 1 1 calc(50% - 4px); } .vctrls .nat { order: 3; } .vctrls .mkt { order: 4; } }
-.meta-l { display: none; }
-@container wg (width >= 760px) { .meta-l { display: inline; } .meta-m { display: none; } }
-@media (hover: none) { .row-acts .rm { opacity: 1; } }
+/* um único layout do mínimo (5 colunas) até 12: só reflow dos controles */
+@container wg (width < 760px) { .vctrls { flex-wrap: wrap; } .vctrls .f-vtipo, .vctrls .f-nivel { flex: 1 1 calc(50% - 4px); } .vctrls .nat { order: 3; } .vctrls .mkt { order: 4; } }
 
 /* config (design properties) */
 .cfg { display: grid; gap: 10px; padding-top: 4px; }
 .cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
 .cfg-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
 
+/* um único layout do mínimo (5 colunas) até 12: só ajustes finos de largura */
+.ctrls-row.two { justify-content: space-between; }
+.menu .mkt-item[aria-checked=true] { color: var(--gs-navy); font-weight: 700; }
+.menu .mkt-item svg { visibility: hidden; } .menu .mkt-item[aria-checked=true] svg { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
@@ -240,12 +201,12 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
 <section class="demo-head">
   <div class="crumb"><a href="../../index.html">Protótipos</a> › Limites de Posições › Proposta B</div>
   <h1>Proposta B · Ativos acompanhados</h1>
-  <p>O operador mantém, em cada mercado, uma lista dos ativos que negocia e vê o L1 e o L2 de todos de uma vez, numa única visão (tipo, natureza e nível). Ao trocar a visão, todas as linhas são recalculadas juntas. Cada linha abre o detalhe por nível, e a partir de 8 colunas os tipos de limite viram colunas.</p>
+  <p>O operador mantém, em cada mercado, uma lista dos ativos que negocia e vê o L1 e o L2 de todos de uma vez, numa única visão (tipo, natureza e nível). Ao trocar a visão, todas as linhas são recalculadas juntas, e cada linha abre o detalhe por nível. É o mesmo layout da largura mínima (4 colunas) até 12: ao crescer, o widget só estica.</p>
 </section>
 
 <div class="demo-controls" role="group" aria-label="Controles da demonstração">
   <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
-    <input type="range" id="span" min="2" max="12" value="6" aria-describedby="spanOut">
+    <input type="range" id="span" min="4" max="12" value="6" aria-describedby="spanOut">
     <output id="spanOut" class="num"></output></label>
   <div class="ctl"><span class="ctl-lbl">Estado</span>
     <div class="seg" id="stateSeg">
@@ -260,7 +221,7 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
 
 <section class="compare" aria-labelledby="cmpTitle">
   <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
-  <p>2 + 4 + 6 colunas, 3 + 9 colunas e 12 colunas, todos com 6 linhas de altura (480px), a altura padrão deste widget.</p>
+  <p>Na largura mínima (4 colunas), com 7 colunas e com 12 colunas, todos com 6 linhas de altura (480px). A estrutura é a mesma em todos.</p>
   <div class="panel" id="panel"></div>
 </section>
 
@@ -373,7 +334,7 @@ function render(w) {
     <div class="wg-body">${w.configuring ? configView(w) : bodyView(w, busy)}</div>
     <footer class="wg-foot">
       <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
-      <span class="foot-meta"><span class="meta-m">Visão: ${w.tipo} · ${w.nat} · ${w.nivel}</span><span class="meta-l">Visão: ${w.nat} · ${w.nivel} · todos os tipos</span></span>
+      <span class="foot-meta">Visão: ${w.tipo} · ${w.nat} · ${w.nivel}</span>
     </footer>
   </section>`;
   w.flash = false;
@@ -398,8 +359,6 @@ function natColor(n) { return n === 'COMPRADO' ? 'var(--gs-success)' : 'var(--gs
 
 function viewBar(w, dis) {
   return `<div class="vbar ${w.viewOpen ? 'open' : ''}">
-    <button class="vsum" data-act="view" aria-expanded="${w.viewOpen}" aria-controls="${w.id}-vc" ${dis}>
-      <span><small>Visão</small><b>${w.tipo} · <span style="color:${natColor(w.nat)}">${w.nat}</span> · ${w.nivel}</b></span>${I.chev}</button>
     <div class="vctrls" id="${w.id}-vc" role="group" aria-label="Visão dos limites">
       <div class="field f-vtipo"><span class="lbl">Tipo de Limite</span><select data-f="tipo" aria-label="Tipo de Limite" ${dis}>${tiposDe(w.mkt).map(t => `<option ${t === w.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
       <div class="nat" role="group" aria-label="Natureza">${['COMPRADO', 'VENDIDO'].map(n => `<button type="button" data-n="${n}" data-act="nat" aria-pressed="${w.nat === n}" ${dis}>${n}</button>`).join('')}</div>
@@ -430,29 +389,16 @@ function dataViews(w) {
   const rows = watch(w).map(tk => ({ tk, a: MERCADOS[w.mkt].ativos[tk], r: limite(w.mkt, tk, w.tipo, w.nat, w.nivel) }));
   const na = `<span class="na" title="${w.tipo} não se aplica a este ativo">—</span>`;
   const fl = w.flash ? 'flash' : '';
-  const levels = tk => `<div class="levels" aria-label="Limites ${w.nat} de ${tk} em ${w.tipo} por nível">${NIVEIS.map(n => { const r = limite(w.mkt, tk, w.tipo, w.nat, n); return `<div class="${n === w.nivel ? 'cur' : ''}"><span>${n}</span>${r ? `<b class="num" title="${fmt.format(r.l1)}">${short(r.l1)}</b><small class="num">${short(r.l2)}</small>` : '<b class="na">—</b>'}</div>`; }).join('')}</div>`;
+  const levels = tk => `<div class="levels" aria-label="Limites ${w.nat} de ${tk} em ${w.tipo} por nível">${NIVEIS.map(n => { const r = limite(w.mkt, tk, w.tipo, w.nat, n); return `<div class="${n === w.nivel ? 'cur' : ''}"><span title="${n}" aria-label="${n}">${n === 'INTERMEDIAÇÃO' ? 'INTERMED.' : n}</span>${r ? `<b class="num" title="${fmt.format(r.l1)}">${short(r.l1)}</b><small class="num">${short(r.l2)}</small>` : '<b class="na">—</b>'}</div>`; }).join('')}</div>`;
 
-  const xs = `<div class="v-xs ${fl}"><div class="wl-head"><span>Ativo</span><span>L1 / L2</span></div><ul class="wl" data-fit="more">${rows.map(x => `<li><div class="wl-row" style="cursor:default"><span class="tk">${x.tk}</span><span class="vals" style="margin-left:auto">${x.r ? `<b class="num fl" title="${fmt.format(x.r.l1)}">${cmp.format(x.r.l1)}</b><small class="num fl" title="${fmt.format(x.r.l2)}">L2 ${cmp.format(x.r.l2)}</small>` : na}</span></div></li>`).join('')}</ul></div>`;
-
-  const s = `<div class="v-s ${fl}"><div class="wl-head"><span>Ativo</span><span>L1 / L2</span></div><ul class="wl" data-fit="more">${rows.map(x => `<li>
-    <button class="wl-row" data-act="toggle" data-tk="${x.tk}" aria-expanded="${w.open.has(x.tk)}">
-      <span class="who"><span class="tk">${x.tk}</span><small class="num">Free Float ${cmp.format(x.a.ff)}</small></span>
-      <span class="vals">${x.r ? `<b class="num fl" title="${fmt.format(x.r.l1)}">${short(x.r.l1)}</b><small class="num fl" title="${fmt.format(x.r.l2)}">L2 ${short(x.r.l2)}</small>` : na}</span>${I.chev}</button>
-    ${w.open.has(x.tk) ? levels(x.tk) : ''}</li>`).join('')}</ul></div>`;
-
-  const m = `<div class="v-m ${fl}"><table class="tbl"><caption class="sr">Limites ${w.nat} em ${w.tipo}, nível ${w.nivel}, dos ativos acompanhados</caption>
-    <thead><tr><th scope="col">Ativo</th><th scope="col" class="ff">Free Float</th><th scope="col">Limite L1</th><th scope="col">Limite L2</th><th scope="col" class="act"><span class="sr">Ações</span></th></tr></thead>
+  const m = `<div class="${fl}"><table class="tbl"><caption class="sr">Limites ${w.nat} em ${w.tipo}, nível ${w.nivel}, dos ativos acompanhados</caption>
+    <thead><tr><th scope="col">Ativo</th><th scope="col">Free Float</th><th scope="col">Limite L1</th><th scope="col">Limite L2</th><th scope="col" class="act"><span class="sr">Ações</span></th></tr></thead>
     <tbody data-fit="more">${rows.map(x => `<tr><td><span class="tk">${x.tk}</span></td><td class="ff num" title="${fmt.format(x.a.ff)}">${cmp.format(x.a.ff)}</td>
       <td class="l1 num">${x.r ? `<span class="fl">${fmt.format(x.r.l1)}</span>` : na}</td><td class="num">${x.r ? `<span class="fl">${fmt.format(x.r.l2)}</span>` : na}</td>
       <td class="act"><span class="row-acts"><button class="icon-btn rm" data-act="rm" data-tk="${x.tk}" aria-label="Deixar de acompanhar ${x.tk}" title="Remover">${I.x}</button><button class="icon-btn" data-act="toggle" data-tk="${x.tk}" aria-expanded="${w.open.has(x.tk)}" aria-label="Ver ${x.tk} por nível de agregação">${I.chev}</button></span></td></tr>
       ${w.open.has(x.tk) ? `<tr class="detail"><td colspan="5">${levels(x.tk)}</td></tr>` : ''}`).join('')}</tbody></table></div>`;
 
-  const tipos = tiposDe(w.mkt);
-  const l = `<div class="v-l ${fl}"><table class="tbl"><caption class="sr">Limites ${w.nat}, nível ${w.nivel}, por tipo de limite, dos ativos acompanhados</caption>
-    <thead><tr><th scope="col">Ativo</th><th scope="col" class="xl-only">Free Float</th>${tipos.map(t => `<th scope="col">${t}<br><span style="font-weight:400;letter-spacing:.5px;text-transform:none">L1 · L2</span></th>`).join('')}<th class="act" style="width:40px"><span class="sr">Ações</span></th></tr></thead>
-    <tbody data-fit="more">${rows.map(x => `<tr><td><span class="tk">${x.tk}</span></td><td class="xl-only num" title="${fmt.format(x.a.ff)}">${fmt.format(x.a.ff)}</td>${tipos.map(t => { const r = limite(w.mkt, x.tk, t, w.nat, w.nivel); return `<td>${r ? `<span class="cell num"><b class="fl">${fmt.format(r.l1)}</b><small class="fl">${fmt.format(r.l2)}</small></span>` : na}</td>`; }).join('')}
-      <td class="act" style="width:40px"><span class="row-acts"><button class="icon-btn rm" data-act="rm" data-tk="${x.tk}" aria-label="Deixar de acompanhar ${x.tk}" title="Remover">${I.x}</button></span></td></tr>`).join('')}</tbody></table></div>`;
-  return xs + s + m + l;
+  return m;
 }
 
 function configView(w) {
@@ -520,12 +466,12 @@ function load(w, then = 'normal') { w.state = 'loading'; render(w); setTimeout((
 const colW = span => span * 100 + (span - 1) * 16;
 const main = document.getElementById('main');
 const span = document.getElementById('span'), out = document.getElementById('spanOut');
-function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; const band = colW(s) < 240 ? 'XS' : colW(s) < 420 ? 'S' : colW(s) < 760 ? 'M' : colW(s) < 1100 ? 'L' : 'XL'; out.textContent = `${s} colunas · ${colW(s)}px · faixa ${band}`; }
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; }
 span.addEventListener('input', setSpan); setSpan();
 createWidget(main);
 
 const panel = document.getElementById('panel');
-[[2, {}], [4, { nivel: 'AG2' }], [6, {}], [3, { natureza: 'VENDIDO' }], [9, {}], [12, { nivel: 'AG3' }]].forEach(([s, props]) => {
+[[4, {}], [7, { nivel: 'AG2' }], [12, { natureza: 'VENDIDO' }]].forEach(([s, props]) => {
   const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
   const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
   const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;

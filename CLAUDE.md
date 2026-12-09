@@ -179,7 +179,8 @@ index.html                          galeria que lista todas as propostas (atuali
    responder em segundos, e o que fica para a página completa.
 3. Criar **2 a 3 propostas** com abordagens distintas (ex.: KPI + mini-lista; tabela top-N compacta;
    gráfico/medidor de consumo do limite). Usar a skill **impeccable** para gerar e refinar as propostas.
-4. Cada proposta deve funcionar em **qualquer largura de 2 a 12 colunas** (ver §3.4) e todos os estados (§3.5).
+4. Cada proposta declara seu **tamanho mínimo** (`minCols`/`minRows`) e mantém **um único layout** do mínimo até
+   12 colunas (ver §3.4), com todos os estados (§3.5).
 5. Atualizar o `index.html` da raiz.
 
 ### 3.3 Anatomia obrigatória do widget (card)
@@ -202,47 +203,44 @@ index.html                          galeria que lista todas as propostas (atuali
 - Título: 16px/700 `--gs-navy`. Contador em 400 `--gs-text`.
 - Ações no header: no máximo **1 ação visível** + menu de overflow (Exportar, Atualizar, Configurar, Abrir página).
 - **Recortes de escopo da página** (ex.: abas Mercado Listado / Mercado Balcão) precisam ser **selecionáveis dentro do
-  widget**, não só pela propriedade padrão: um controle visível a partir da faixa M e, nas faixas menores, no menu ⋯
-  (ou no resumo da visão). A propriedade define apenas o valor inicial.
+  widget**, não só pela propriedade padrão: um controle visível nos controles do widget, em todas as larguras.
+  A propriedade define apenas o valor inicial.
 - Footer: link "VER TODOS" (12px/700 uppercase `--gs-primary`, letter-spacing 1.5px) apontando para a URL de origem.
 - Tabela dentro de widget: body sem padding; header da tabela pode usar a versão compacta (`--gs-bg-subtle`
   com texto `--gs-text-strong` 12px/700 uppercase) em vez do thead navy, para não pesar no painel — justificar a escolha.
 
-### 3.4 Tamanhos — grid de até 12 colunas, adaptação obrigatória a tamanhos pequenos
+### 3.4 Tamanho mínimo e layout único
 
-O painel é um grid de **até 12 colunas** (gutter 16px; numa tela de ~1440px, 1 coluna ≈ 100px). O usuário
-pode redimensionar o widget para **qualquer largura de 2 a 12 colunas**. **Toda proposta precisa funcionar
-bem em todas elas**, inclusive nas pequenas: um widget que só fica bom em 6+ colunas é uma proposta incompleta.
+O painel é um grid de **até 12 colunas** (gutter 16px; numa tela de ~1440px, 1 coluna ≈ 100px).
+Largura do card = `N × 100 + (N − 1) × 16` px.
 
-A adaptação é feita pela **largura do próprio card** (`container-type: inline-size` + `@container`), nunca por
-`@media` — o mesmo widget pode estar estreito numa tela larga. Faixas de referência:
+| Colunas | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| px | 216 | 332 | 448 | 564 | 680 | 796 | 912 | 1028 | 1144 | 1260 | 1376 |
 
-| Faixa | Colunas | Largura do card | O que mostrar |
-|---|---|---|---|
-| **XS** | 2 | < 240px | Só o essencial: 1 KPI principal (número grande + rótulo) ou status; título pode truncar com reticências; ações só no menu ⋯; sem tabela, sem gráfico com eixos |
-| **S** | 3–4 | 240–420px | KPI + variação/contexto, ou lista de 3–5 itens em **formato de lista empilhada** (não tabela); filtros viram um único select/menu; medidor/sparkline sem eixos |
-| **M** | 5–7 | 420–760px | Lista/tabela compacta de 5–8 linhas com no máx. 3–4 colunas; gráfico simples; abas/segmented control visíveis |
-| **L** | 8–9 | 760–1100px | Tabela com mais colunas, gráfico com eixos e legenda, KPIs lado a lado |
-| **XL** | 10–12 | > 1100px | Visão mais completa (próxima da página original), mas ainda resumida — o detalhe completo fica em "Ver todos" |
+**Regras:**
 
-Regras de degradação progressiva (do maior para o menor):
-1. **Priorizar o conteúdo**: cada proposta define, no README, a ordem de prioridade das informações
-   (o que some primeiro). Colunas de tabela saem pela ordem de menor prioridade.
-2. **Tabela → lista**: abaixo de ~420px, linhas de tabela viram itens empilhados (identificador em destaque +
-   1–2 atributos + badge), nunca rolagem horizontal.
-3. **Filtros e ações recolhem**: chips/abas → select único → menu ⋯. O header nunca quebra em duas linhas
-   de botões; o título trunca antes das ações sumirem.
-4. **Gráficos simplificam**: eixos e legenda → só a forma (sparkline/barra) + valor atual.
-5. **Números nunca quebram nem truncam**: usar formato compacto quando necessário (`15,7 mil`, `1,2 mi`) com o
-   valor completo em `title`/tooltip.
-6. **Áreas de toque/clique** mantêm no mínimo 32px mesmo em XS.
+1. **Cada widget declara um tamanho mínimo**: `minCols` (colunas) e `minRows` (linhas de 80px). É a menor
+   largura e altura em que o layout completo funciona sem perder, truncar ou quebrar conteúdo. O software vai
+   impedir que o usuário reduza o widget abaixo disso, então o protótipo **não** precisa funcionar abaixo do mínimo.
+2. **Um único layout do mínimo até 12 colunas.** São os mesmos blocos, na mesma ordem, com o mesmo conteúdo. Ao crescer, o
+   widget só **estica**: colunas de tabela, barras e campos ganham largura. É proibido ter versões diferentes por largura (tabela
+   que vira lista, gráfico que some, colunas que aparecem ou somem, controles que migram para o menu).
+3. **Permitido apenas reflow natural**: controles em `flex-wrap` que quebram linha quando não cabem, e ajustes finos
+   de espaçamento/tamanho de fonte via `@container` (o mesmo widget pode estar estreito numa tela larga, por isso
+   `@container` e não `@media`).
+4. **Como achar o `minCols`**: montar o layout completo e reduzir coluna a coluna até o primeiro ponto em que algo
+   trunca, sobrepõe, quebra número ou rola na horizontal; o mínimo é a coluna anterior. Referência: KPI simples
+   2–3 colunas; lista ou tabela de 3–4 colunas 4–5; tabela ou gráfico mais ricos 6+.
+5. **Números nunca quebram nem truncam** (valores completos, `tabular-nums`). Formato compacto (`15,7 mil`) só se o
+   layout único sempre usar compacto.
+6. **Altura**: o conteúdo que não cabe na altura **para num item inteiro**, com "Mostrar mais N …" ou "Ver todos",
+   nunca cortado no meio.
+7. **Áreas de clique** de no mínimo 32px.
 
-Altura: o widget ocupa linhas de 80px (ex.: 2, 4, 5, 6 linhas = 160, 320, 400, 480px) e também deve declarar a
-altura mínima. Conteúdo excedente rola **dentro** do body ou vai para "Ver todos".
-
-**Demonstração obrigatória** em cada protótipo: um controle fora do card com um **slider de 2 a 12 colunas**
-(simulando o grid real, 1 col ≈ 100px + gutter) e um seletor de estados; e uma seção mostrando o widget lado a
-lado em **2, 3, 4, 6 e 12 colunas** para comparação rápida.
+**Demonstração obrigatória** em cada protótipo: um controle fora do card com um **slider de `minCols` a 12 colunas**
+(simulando o grid real) e um seletor de estados; e uma seção com o widget **no mínimo, em 7 e em 12 colunas** para
+comparação.
 
 ### 3.5 Estados obrigatórios
 
@@ -257,7 +255,9 @@ Cada widget documenta, no README e num bloco comentado no topo do HTML, suas pro
 ```js
 /* @widget-properties
  * title:        string   = "Limites de Posições"
- * colSpan:      2..12    = 6
+ * minCols:      5        (largura mínima em colunas; o software bloqueia abaixo disso)
+ * minRows:      6        (altura mínima em linhas de 80px)
+ * colSpan:      5..12    = 6
  * defaultTab:   "listado"|"balcao" = "listado"
  * rows:         number   = 5
  * view:         "tabela"|"lista"|"grafico" = "tabela"
@@ -279,8 +279,8 @@ Cada widget documenta, no README e num bloco comentado no topo do HTML, suas pro
 - [ ] Abre localmente sem erros no console
 - [ ] Usa os tokens de §2.1 (nenhuma cor fora da paleta sem justificativa)
 - [ ] Header / body / footer conforme §3.3, com link "Ver todos" para a URL de origem
-- [ ] Funciona em **qualquer largura de 2 a 12 colunas** (testado no slider), sem rolagem horizontal nem texto/número quebrado
-- [ ] Ordem de prioridade do conteúdo documentada no README
+- [ ] `minCols` e `minRows` declarados (topo do HTML e README)
+- [ ] Mesmo layout do mínimo até 12 colunas (testado no slider), sem rolagem horizontal, sem texto/número cortado e sem item cortado na altura
 - [ ] Todos os estados de §3.5
 - [ ] Propriedades documentadas (§3.6)
 - [ ] `index.html` e `README.md` da pasta atualizados

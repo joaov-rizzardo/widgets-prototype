@@ -10,13 +10,14 @@
 <!--
 @widget-properties
   title:        string                      = "Limites de Posições"
-  colSpan:      2..12                       = 6
-  rows:         número de linhas de 80px    = 6 (mínimo 5; abaixo disso o corpo rola)
+  minCols:      5                           (largura mínima: 5 colunas = 564px; o software não deixa reduzir abaixo disso)
+  minRows:      6                           (altura mínima: 6 linhas de 80px = 464px)
+  colSpan:      5..12                       = 6
+  rows:         6..                         = 6
   mercado:      "listado" | "balcao"        = "listado"
   ativoPadrao:  string (ticker)             = "PETR4"
   tipoPadrao:   string (Tipo de Limite)     = primeiro tipo disponível do ativo
-  natureza:     "COMPRADO" | "VENDIDO"      = "COMPRADO"   (usada abaixo de 760px; acima mostra as duas)
-  nivelPadrao:  "AG1".."MERCADO"            = "AG1"        (usado na faixa XS)
+  natureza:     "COMPRADO" | "VENDIDO"      = "COMPRADO"
 -->
 <style>
 :root {
@@ -141,29 +142,6 @@ button, input, select { font: inherit; color: inherit; }
 .asset-line b { font-size: 16px; color: var(--gs-ink); }
 .asset-line .ff { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 
-/* XS: um nível por vez */
-.v-xs, .v-s, .v-m, .v-l { display: none; }
-.xs-summary { font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gs-text-strong); margin: 4px 0 8px; }
-.stepper { display: flex; align-items: center; justify-content: space-between; background: var(--gs-bg-subtle); border-radius: 4px; padding: 2px; margin-bottom: 10px; }
-.stepper b { font-size: 12px; letter-spacing: 1.5px; color: var(--gs-navy); }
-.xs-vals { display: grid; gap: 8px; }
-.xs-val { display: grid; }
-.xs-val span { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--gs-text); }
-.xs-val b { font-size: 24px; line-height: 28px; color: var(--gs-navy); }
-.xs-val:last-child b { font-size: 18px; line-height: 22px; color: var(--gs-text-strong); font-weight: 600; }
-
-/* S: lista */
-.lst { width: 100%; border-collapse: collapse; }
-.lst th { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); text-align: right; padding: 0 0 6px; border-bottom: 1px solid var(--gs-border); }
-.lst th:first-child, .lst td:first-child { text-align: left; }
-.lst td { padding: 8px 0; border-bottom: 1px solid var(--gs-border); font-size: 14px; line-height: 20px; text-align: right; white-space: nowrap; }
-.lst td:first-child { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--gs-navy); }
-.lst td.l1 { color: var(--gs-ink); font-weight: 700; padding-left: 8px; }
-.lst td.l2 { padding-left: 12px; }
-.lst tr:last-child td { border-bottom: 0; }
-.lst tbody tr:nth-child(even) td { background: var(--gs-bg-subtle); }
-.lst td:first-child { padding-left: 8px; } .lst th:first-child { padding-left: 8px; } .lst td:last-child, .lst th:last-child { padding-right: 8px; }
-
 /* M: escada com barras L1→L2 */
 .ladder { list-style: none; margin: 0; padding: 0; position: relative; }
 .ladder-head, .rung { display: grid; grid-template-columns: 18px 112px minmax(60px, 1fr) 96px 96px; align-items: center; column-gap: 12px; }
@@ -186,70 +164,17 @@ button, input, select { font: inherit; color: inherit; }
 .rung .v { text-align: right; font-size: 14px; white-space: nowrap; }
 .rung .v.l1 { font-weight: 700; color: var(--gs-ink); }
 
-/* L/XL: borboleta COMPRADO × VENDIDO */
-.fly-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.fly-head, .fly-row { display: grid; grid-template-columns: 84px 84px minmax(40px, 1fr) 124px minmax(40px, 1fr) 84px 84px; align-items: center; column-gap: 10px; }
-.fly-head { padding-bottom: 6px; border-bottom: 1px solid var(--gs-border); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
-.fly-head .c { text-align: center; }
-.fly-head .r { text-align: right; }
-.fly-head .side { display: flex; } .fly-head .side.vend { justify-content: flex-end; }
-.fly-row { height: 42px; border-bottom: 1px solid var(--gs-border); }
-.fly-row:last-child { border-bottom: 0; }
-.fly-row .v { text-align: right; font-size: 14px; white-space: nowrap; }
-.fly-row .v.l1 { font-weight: 700; color: var(--gs-ink); }
-.fly-row .lvl { text-align: center; }
-.fly-row .track.vend { transform: scaleX(-1); }
-.track.comp b { background: #bfe0cf; } .track.comp i { background: var(--gs-success); }
-.track.vend b { background: #f1cdb9; } .track.vend i { background: var(--gs-danger); }
-.fly-aside { display: none; border-left: 1px solid var(--gs-border); padding-left: 20px; font-size: 13.5px; line-height: 20px; }
-.fly-aside dl { margin: 0; display: grid; gap: 12px; }
-.fly-aside dt { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
-.fly-aside dd { margin: 2px 0 0; }
-.fly-aside dd b { font-size: 18px; color: var(--gs-ink); }
-.legend { display: flex; gap: 16px; align-items: center; font-size: 12px; margin-top: 10px; }
-.legend i { display: inline-block; width: 18px; height: 8px; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
-
 /* config (design properties) */
 .cfg { display: grid; gap: 10px; padding-top: 4px; }
 .cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
 .cfg-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
 
-/* faixas por largura do card */
-@container wg (width < 240px) {
-  .v-xs { display: block; }
-  .wg-head { padding-left: 12px; gap: 8px; }
-  .wg-icon { width: 28px; height: 28px; }
-  .wg-sub, .foot-meta, .ctrls .f-tipo, .ctrls .nat, .asset-line { display: none; }
-  .wg-body { padding: 0 12px 12px; }
-  .wg-foot { padding: 0 12px; }
-  .f-ticker { flex: 1 1 auto !important; }
-}
-@container wg (240px <= width < 520px) {
-  .v-s { display: block; }
-  .ctrls-row.two { flex-wrap: wrap; }
-  .foot-meta { display: none; }
-  .ctrls-row .field, .f-ticker { flex: 1 1 0 !important; }
-}
-@container wg (520px <= width < 760px) { .v-m { display: block; } }
-@container wg (width < 520px) { .ctrls .mkt { display: none; } }
-.ctrls .mkt-l { display: none; }
+/* um único layout do mínimo (5 colunas) até 12: só ajustes finos de largura */
 .ctrls-row.two { justify-content: space-between; }
 .menu .mkt-item[aria-checked=true] { color: var(--gs-navy); font-weight: 700; }
 .menu .mkt-item svg { visibility: hidden; } .menu .mkt-item[aria-checked=true] svg { visibility: visible; }
-@container wg (width < 760px) { .tabs-tipo { display: none; } }
-@container wg (width >= 760px) {
-  .v-l { display: block; }
-  .ctrls .nat, .ctrls .f-tipo { display: none; }
-  .ctrls { grid-template-columns: 220px minmax(0, 1fr) auto; align-items: end; column-gap: 20px; }
-  .ctrls .mkt-l { display: inline-flex; align-self: center; }
-  .ctrls-row.two { display: none; }
-}
-@container wg (width >= 1100px) {
-  .fly-wrap { grid-template-columns: minmax(0, 1fr) 240px; }
-  .fly-aside { display: block; }
-}
-@container wg (520px <= width < 600px) {
-  .ladder-head, .rung { grid-template-columns: 18px 92px minmax(40px, 1fr) 76px 76px; column-gap: 8px; }
+@container wg (width < 640px) {
+  .ladder-head, .rung { grid-template-columns: 18px 100px minmax(40px, 1fr) 84px 84px; column-gap: 8px; }
   .rung .v { font-size: 13px; }
 }
 
@@ -265,12 +190,12 @@ button, input, select { font: inherit; color: inherit; }
 <section class="demo-head">
   <div class="crumb"><a href="../../index.html">Protótipos</a> › Limites de Posições › Proposta A</div>
   <h1>Proposta A · Escada de agregação</h1>
-  <p>O operador escolhe o mercado, o ativo e o tipo de limite e vê L1 e L2 nos cinco níveis de agregação, do AG1 ao Mercado. As barras usam a mesma escala em todos os níveis, então a escada sobe junto com os limites. A partir de 8 colunas, comprado e vendido aparecem lado a lado.</p>
+  <p>O operador escolhe o mercado, o ativo, o tipo de limite e a natureza e vê L1 e L2 nos cinco níveis de agregação, do AG1 ao Mercado. As barras usam a mesma escala em todos os níveis, então a escada sobe junto com os limites. É o mesmo layout da largura mínima (5 colunas) até 12: ao crescer, o widget só estica.</p>
 </section>
 
 <div class="demo-controls" role="group" aria-label="Controles da demonstração">
   <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
-    <input type="range" id="span" min="2" max="12" value="6" aria-describedby="spanOut">
+    <input type="range" id="span" min="5" max="12" value="6" aria-describedby="spanOut">
     <output id="spanOut" class="num"></output></label>
   <div class="ctl"><span class="ctl-lbl">Estado</span>
     <div class="seg" id="stateSeg">
@@ -285,7 +210,7 @@ button, input, select { font: inherit; color: inherit; }
 
 <section class="compare" aria-labelledby="cmpTitle">
   <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
-  <p>2 + 4 + 6 colunas, 3 + 9 colunas e 12 colunas, todos com 6 linhas de altura (480px), a altura padrão deste widget.</p>
+  <p>Na largura mínima (5 colunas), com 7 colunas e com 12 colunas, todos com 6 linhas de altura (480px). A estrutura é a mesma em todos.</p>
   <div class="panel" id="panel"></div>
 </section>
 
@@ -386,7 +311,7 @@ function render(w) {
     <div class="wg-body">${w.configuring ? configView(w) : bodyView(w, a, busy)}</div>
     <footer class="wg-foot">
       <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
-      <span class="foot-meta num">${fmt.format(M.total)} limites no ${M.label.replace('Mercado ', 'mercado ')}</span>
+      <span class="foot-meta">Limites sem vencimento específico</span>
     </footer>
   </section>`;
 }
@@ -408,8 +333,6 @@ function controls(w, a, busy) {
       <div class="nat" role="group" aria-label="Natureza">${['COMPRADO', 'VENDIDO'].map(n => `<button type="button" data-n="${n}" data-act="nat" aria-pressed="${w.nat === n}" ${dis}>${n}</button>`).join('')}</div>
       ${mktSeg(w, busy ? 'disabled' : '')}
     </div>
-    ${a && w.state === 'normal' ? `<div class="tabs tabs-tipo" role="tablist" aria-label="Tipo de Limite">${tipos.map(t => `<button role="tab" data-act="tipo" data-v="${t}" aria-selected="${t === w.tipo}">${t}</button>`).join('')}</div>` : '<span></span>'}
-    ${mktSeg(w, busy ? 'disabled' : '', 'mkt-l')}
   </div>`;
 }
 
@@ -436,23 +359,7 @@ function dataViews(w, a) {
   const bar = (r, max, cls = '') => `<span class="track ${cls}"><b style="width:${sc(r.l2, max)}%"></b><i style="left:${sc(r.l1, max)}%"></i></span>`;
   const ffLine = `<div class="asset-line"><b>${w.ticker}</b><span>${w.tipo}</span><span class="ff num" title="Free Float: ${fmt.format(a.ff)}">Free Float ${cmp.format(a.ff)}</span></div>`;
 
-  const xs = `<div class="v-xs">
-    <div class="xs-summary">${MERCADOS[w.mkt].label.replace('Mercado ', '')} · ${w.tipo} · <span style="color:${w.nat === 'COMPRADO' ? 'var(--gs-success)' : 'var(--gs-danger)'}">${w.nat}</span></div>
-    <div class="stepper" role="group" aria-label="Nível de agregação">
-      <button class="icon-btn" data-act="lvl" data-d="-1" aria-label="Nível anterior" ${w.nivel === 0 ? 'disabled' : ''}>${I.left}</button>
-      <b aria-live="polite">${NIVEIS[w.nivel] === 'INTERMEDIAÇÃO' ? 'INTERMED.' : NIVEIS[w.nivel]}</b>
-      <button class="icon-btn" data-act="lvl" data-d="1" aria-label="Próximo nível" ${w.nivel === 4 ? 'disabled' : ''}>${I.right}</button></div>
-    <div class="xs-vals">
-      <div class="xs-val"><span>LIMITE L1</span><b class="num" title="${fmt.format(cur.s.l1)}">${cmp.format(cur.s.l1)}</b></div>
-      <div class="xs-val"><span>LIMITE L2</span><b class="num" title="${fmt.format(cur.s.l2)}">${cmp.format(cur.s.l2)}</b></div>
-    </div></div>`;
-
-  const s = `<div class="v-s">${ffLine}
-    <table class="lst"><caption class="sr">Limites ${w.nat} de ${w.ticker} em ${w.tipo} por nível de agregação</caption>
-    <thead><tr><th scope="col">Nível</th><th scope="col">L1</th><th scope="col">L2</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td>${r.n}</td><td class="l1 num" title="${fmt.format(r.s.l1)}">${short(r.s.l1)}</td><td class="l2 num" title="${fmt.format(r.s.l2)}">${short(r.s.l2)}</td></tr>`).join('')}</tbody></table></div>`;
-
-  const m = `<div class="v-m">${ffLine}
+  const m = `<div>${ffLine}
     <div class="ladder-head" aria-hidden="true"><span></span><span>Nível</span><span>Barra = L2 · marca = L1</span><span>Limite L1</span><span>Limite L2</span></div>
     <ol class="ladder" aria-label="Limites ${w.nat} por nível de agregação, do AG1 ao Mercado">
     ${rows.map(r => `<li class="rung"><span class="rail" aria-hidden="true"></span>
@@ -461,24 +368,7 @@ function dataViews(w, a) {
       <span class="v l1 num">${fmt.format(r.s.l1)}</span><span class="v num">${fmt.format(r.s.l2)}</span></li>`).join('')}
     </ol></div>`;
 
-  const l = `<div class="v-l"><div class="fly-wrap"><div>
-    <div class="fly-head" aria-hidden="true"><span class="r">L2</span><span class="r">L1</span><span class="side vend"><span class="badge VENDIDO">Vendido</span></span><span class="c">Nível</span><span class="side"><span class="badge COMPRADO">Comprado</span></span><span class="r">L1</span><span class="r">L2</span></div>
-    <table class="sr"><caption>Limites de ${w.ticker} em ${w.tipo}, vendido e comprado, por nível</caption><thead><tr><th>Nível</th><th>Vendido L1</th><th>Vendido L2</th><th>Comprado L1</th><th>Comprado L2</th></tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${r.n}</th><td>${fmt.format(r.v.l1)}</td><td>${fmt.format(r.v.l2)}</td><td>${fmt.format(r.c.l1)}</td><td>${fmt.format(r.c.l2)}</td></tr>`).join('')}</tbody></table>
-    <div aria-hidden="true">${rows.map(r => `<div class="fly-row">
-      <span class="v num">${fmt.format(r.v.l2)}</span><span class="v l1 num">${fmt.format(r.v.l1)}</span>
-      ${bar(r.v, maxB, 'vend')}
-      <span class="lvl">${r.n}<small>${NIVEL_DESC[r.n]}</small></span>
-      ${bar(r.c, maxB, 'comp')}
-      <span class="v l1 num">${fmt.format(r.c.l1)}</span><span class="v num">${fmt.format(r.c.l2)}</span></div>`).join('')}</div>
-    <div class="legend"><span>Todos os níveis na mesma escala, de 0 a ${fmt.format(maxB)}. A barra vai até o L2 e a marca indica o L1.</span></div>
-    </div>
-    <aside class="fly-aside" aria-label="Sobre o ativo"><dl>
-      <div><dt>Free Float</dt><dd><b class="num">${fmt.format(a.ff)}</b><br>ações em livre circulação, base de cálculo de L1 e L2</dd></div>
-      <div><dt>Limite L1</dt><dd>Primeiro patamar quantitativo.</dd></div>
-      <div><dt>Limite L2</dt><dd>Segundo patamar quantitativo.</dd></div>
-      <div><dt>Vencimento</dt><dd>Limites sem vencimento específico. Limites por vencimento ficam na página completa.</dd></div>
-    </dl></aside></div></div>`;
-  return xs + s + m + l;
+  return m;
 }
 
 function mktSeg(w, dis, cls = '') { return `<div class="seg mkt ${cls}" role="group" aria-label="Mercado">${Object.entries(MERCADOS).map(([k, m]) => `<button type="button" data-act="mkt" data-v="${k}" aria-pressed="${w.mkt === k}" title="${m.label} (${fmt.format(m.total)} limites)" ${dis}>${m.label.replace('Mercado ', '')}</button>`).join('')}</div>`; }
@@ -492,7 +382,6 @@ function configView(w) {
     <div class="field"><span class="lbl">Título</span><input name="title" value="${w.title}" style="text-transform:none"></div>
     <div class="field"><span class="lbl">Ativo padrão</span><select name="ticker">${tickers.map(t => `<option ${t === w.ticker ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
     <div class="field"><span class="lbl">Natureza padrão</span><select name="nat">${['COMPRADO', 'VENDIDO'].map(n => `<option ${n === w.nat ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
-    <div class="field"><span class="lbl">Nível padrão (até 2 colunas)</span><select name="nivel">${NIVEIS.map((n, i) => `<option value="${i}" ${i === w.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
     <div class="cfg-actions"><button type="button" class="btn-text" data-act="cfg-cancel">Cancelar</button><button type="button" class="btn-outline" data-act="cfg-save">Salvar</button></div></form>`;
 }
 
@@ -530,7 +419,7 @@ function onClick(w, e) {
   else if (act === 'export') exportCsv(w);
   else if (act === 'config') { w.configuring = true; render(w); w.slot.querySelector('[data-cfg] input')?.focus(); }
   else if (act === 'cfg-cancel') { w.configuring = false; render(w); }
-  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value || w.title; w.ticker = f.ticker.value; w.nat = f.nat.value; w.nivel = +f.nivel.value; w.query = ''; w.configuring = false; render(w); }
+  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value || w.title; w.ticker = f.ticker.value; w.nat = f.nat.value; w.query = ''; w.configuring = false; render(w); }
 }
 
 function exportCsv(w) {
@@ -544,16 +433,16 @@ function exportCsv(w) {
 const colW = span => span * 100 + (span - 1) * 16;
 const main = document.getElementById('main');
 const span = document.getElementById('span'), out = document.getElementById('spanOut');
-function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; const band = colW(s) < 240 ? 'XS' : colW(s) < 420 ? 'S' : colW(s) < 760 ? 'M' : colW(s) < 1100 ? 'L' : 'XL'; out.textContent = `${s} colunas · ${colW(s)}px · faixa ${band}`; }
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; }
 span.addEventListener('input', setSpan); setSpan();
 createWidget(main);
 
 const panel = document.getElementById('panel');
-[[2, 'PETR4', 'AG1'], [4, 'VALE3', 'AG1'], [6, 'ITUB4', 'AG1'], [3, '3TEN3', 'AG2'], [9, 'PETR4', 'AG1'], [12, 'BBAS3', 'AG1']].forEach(([s, tk, nv]) => {
+[[5, 'PETR4'], [7, 'VALE3'], [12, 'BBAS3']].forEach(([s, tk]) => {
   const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
   const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
   const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
-  panel.append(slot); createWidget(holder, { ativoPadrao: tk, nivelPadrao: nv }); slot.append(tag);
+  panel.append(slot); createWidget(holder, { ativoPadrao: tk }); slot.append(tag);
 });
 
 function segBind(id, fn) { const g = document.getElementById(id); g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.v); }); }
