@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipos de widgets · Área do Gestor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --gs-navy: #002c63; --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Mulish", -apple-system, "Segoe UI", sans-serif; color: var(--gs-text); background: var(--gs-bg-subtle); line-height: 24px; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+header { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; padding: 0 32px; font-size: 18px; }
+.head { padding: 20px 32px 24px; border-bottom: 3px solid var(--gs-border); }
+h1 { margin: 0 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.head p { margin: 0; color: var(--gs-navy); max-width: 75ch; }
+main { padding: 32px; display: grid; gap: 32px; }
+section h2 { margin: 0 0 4px; font-size: 18px; color: var(--gs-navy); }
+section > p { margin: 0 0 16px; font-size: 14px; }
+section > p a { color: var(--gs-primary); }
+ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+li a { display: block; height: 100%; background: #fff; border: 1px solid var(--gs-border); border-radius: 8px; padding: 16px; text-decoration: none; color: inherit; transition: border-color .2s cubic-bezier(.2,0,.1,1); }
+li a:hover { border-color: var(--gs-primary); }
+li b { display: block; color: var(--gs-navy); font-size: 16px; }
+li span { display: block; font-size: 14px; line-height: 20px; margin-top: 4px; }
+li em { display: inline-block; margin-top: 12px; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); }
+</style>
+</head>
+<body>
+<header>Área do Gestor</header>
+<div class="head">
+  <h1>Protótipos de widgets</h1>
+  <p>Páginas da Área do Gestor transformadas em widgets para um painel de até 12 colunas. Regras e design system no <code>CLAUDE.md</code>.</p>
+</div>
+<main>
+  <section aria-labelledby="s-limites">
+    <h2 id="s-limites">Limites de Posições</h2>
+    <p>Origem: <a href="https://areadogestor-cer.b3.com.br/home/limites-posicoes" target="_blank" rel="noopener">/home/limites-posicoes</a> · <a href="widgets/limites-posicoes/README.md">README</a></p>
+    <ul>
+      <li><a href="widgets/limites-posicoes/proposta-a-escada.html"><b>A · Escada de agregação</b><span>L1 e L2 de um ativo nos cinco níveis, do AG1 ao Mercado. Comprado e vendido lado a lado a partir de 8 colunas.</span><em>Abrir proposta →</em></a></li>
+      <li><a href="widgets/limites-posicoes/proposta-b-acompanhados.html"><b>B · Ativos acompanhados</b><span>Lista dos ativos que o operador negocia, todos numa mesma visão de tipo, natureza e nível.</span><em>Abrir proposta →</em></a></li>
+      <li><a href="widgets/limites-posicoes/proposta-c-consulta.html"><b>C · Consulta de limite</b><span>A pergunta como frase editável, com resposta imediata e consultas recentes.</span><em>Abrir proposta →</em></a></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

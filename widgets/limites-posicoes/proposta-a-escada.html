@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limites de Posições · Proposta A · Escada de agregação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties
+  title:        string                      = "Limites de Posições"
+  colSpan:      2..12                       = 6
+  rows:         número de linhas de 80px    = 6 (mínimo 5; abaixo disso o corpo rola)
+  mercado:      "listado" | "balcao"        = "listado"
+  ativoPadrao:  string (ticker)             = "PETR4"
+  tipoPadrao:   string (Tipo de Limite)     = primeiro tipo disponível do ativo
+  natureza:     "COMPRADO" | "VENDIDO"      = "COMPRADO"   (usada abaixo de 760px; acima mostra as duas)
+  nivelPadrao:  "AG1".."MERCADO"            = "AG1"        (usado na faixa XS)
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 6;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: #cdeefa; color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 34ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter) + 22px); }
+.panel .slot { width: auto; height: auto; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.panel .slot { margin-top: 22px; }
+.panel { row-gap: calc(var(--gutter) + 22px); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.icon-btn:disabled { color: var(--gs-text-muted); cursor: default; background: transparent; }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 220px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+/* campos "filled" da app */
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); min-width: 0; }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input, .field select { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 30px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); appearance: none; border-radius: 3px 3px 0 0; text-overflow: ellipsis; }
+.field input { text-transform: uppercase; }
+.field input::placeholder { text-transform: none; font-weight: 400; color: #8a919b; }
+.field input:focus, .field select:focus { outline: none; }
+.field svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+.field-hint { font-size: 12px; line-height: 16px; color: var(--gs-danger); margin-top: 4px; }
+
+.nat { display: inline-flex; gap: 6px; }
+.nat button { height: 32px; padding: 0 12px; border-radius: var(--gs-radius-badge); border: 1px solid var(--gs-border); background: #fff; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease); }
+.nat button[data-n=COMPRADO] { color: var(--gs-success); }
+.nat button[data-n=VENDIDO] { color: var(--gs-danger); }
+.nat button[aria-pressed=true][data-n=COMPRADO] { background: var(--gs-success); border-color: var(--gs-success); color: #fff; }
+.nat button[aria-pressed=true][data-n=VENDIDO] { background: var(--gs-danger); border-color: var(--gs-danger); color: #fff; }
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--gs-radius-badge); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; line-height: 22px; white-space: nowrap; }
+.badge.COMPRADO { background: var(--gs-success); } .badge.VENDIDO { background: var(--gs-danger); }
+
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--gs-border); overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: none; border: 0; background: none; height: 36px; padding: 0 16px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); cursor: pointer; box-shadow: inset 0 -3px 0 transparent; transition: box-shadow var(--gs-dur-fast) var(--gs-ease); }
+.tabs button[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--gs-accent); }
+.tabs button:hover { color: var(--gs-navy); }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 6px 4px; }
+
+/* estados */
+.state-box { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 32ch; }
+.state-box small { font-size: 12px; line-height: 16px; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* ───────────── Proposta A: escada de agregação ───────────── */
+.ctrls { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; position: sticky; top: 0; background: #fff; z-index: 2; }
+.ctrls-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ctrls-row .field { flex: 1; }
+.f-ticker { flex: 0 1 150px !important; }
+.asset-line { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 16px; margin: 0 0 6px; white-space: nowrap; overflow: hidden; }
+.asset-line b { font-size: 16px; color: var(--gs-ink); }
+.asset-line .ff { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+
+/* XS: um nível por vez */
+.v-xs, .v-s, .v-m, .v-l { display: none; }
+.xs-summary { font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gs-text-strong); margin: 4px 0 8px; }
+.stepper { display: flex; align-items: center; justify-content: space-between; background: var(--gs-bg-subtle); border-radius: 4px; padding: 2px; margin-bottom: 10px; }
+.stepper b { font-size: 12px; letter-spacing: 1.5px; color: var(--gs-navy); }
+.xs-vals { display: grid; gap: 8px; }
+.xs-val { display: grid; }
+.xs-val span { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--gs-text); }
+.xs-val b { font-size: 24px; line-height: 28px; color: var(--gs-navy); }
+.xs-val:last-child b { font-size: 18px; line-height: 22px; color: var(--gs-text-strong); font-weight: 600; }
+
+/* S: lista */
+.lst { width: 100%; border-collapse: collapse; }
+.lst th { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); text-align: right; padding: 0 0 6px; border-bottom: 1px solid var(--gs-border); }
+.lst th:first-child, .lst td:first-child { text-align: left; }
+.lst td { padding: 8px 0; border-bottom: 1px solid var(--gs-border); font-size: 14px; line-height: 20px; text-align: right; white-space: nowrap; }
+.lst td:first-child { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--gs-navy); }
+.lst td.l1 { color: var(--gs-ink); font-weight: 700; padding-left: 8px; }
+.lst td.l2 { padding-left: 12px; }
+.lst tr:last-child td { border-bottom: 0; }
+.lst tbody tr:nth-child(even) td { background: var(--gs-bg-subtle); }
+.lst td:first-child { padding-left: 8px; } .lst th:first-child { padding-left: 8px; } .lst td:last-child, .lst th:last-child { padding-right: 8px; }
+
+/* M: escada com barras L1→L2 */
+.ladder { list-style: none; margin: 0; padding: 0; position: relative; }
+.ladder-head, .rung { display: grid; grid-template-columns: 18px 112px minmax(60px, 1fr) 96px 96px; align-items: center; column-gap: 12px; }
+.ladder-head { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); padding-bottom: 6px; border-bottom: 1px solid var(--gs-border); }
+.ladder-head span:nth-child(n+4) { text-align: right; }
+.rung { height: 37px; border-bottom: 1px solid var(--gs-border); }
+.rung:last-child { border-bottom: 0; }
+.rail { position: relative; height: 100%; }
+.rail::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: #d3dbe6; }
+.rung:first-child .rail::before { top: 50%; }
+.rung:last-child .rail::before { bottom: 50%; }
+.rail::after { content: ""; position: absolute; left: 4px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--gs-navy); }
+.lvl { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; color: var(--gs-navy); line-height: 16px; }
+.lvl small { display: block; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--gs-text); }
+.track { position: relative; height: 16px; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: #eef1f4; }
+.track b { position: absolute; left: 0; top: 4px; height: 8px; min-width: 3px; border-radius: 0 4px 4px 0; background: #c9d5e4; transition: width var(--gs-dur) var(--gs-ease); }
+.track i { position: absolute; top: 0; width: 3px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--gs-navy); transition: left var(--gs-dur) var(--gs-ease); }
+.track em { position: absolute; top: -18px; font-style: normal; font-size: 10px; line-height: 14px; font-weight: 700; color: var(--gs-text); transform: translateX(-50%); white-space: nowrap; }
+.rung .v { text-align: right; font-size: 14px; white-space: nowrap; }
+.rung .v.l1 { font-weight: 700; color: var(--gs-ink); }
+
+/* L/XL: borboleta COMPRADO × VENDIDO */
+.fly-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.fly-head, .fly-row { display: grid; grid-template-columns: 84px 84px minmax(40px, 1fr) 124px minmax(40px, 1fr) 84px 84px; align-items: center; column-gap: 10px; }
+.fly-head { padding-bottom: 6px; border-bottom: 1px solid var(--gs-border); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.fly-head .c { text-align: center; }
+.fly-head .r { text-align: right; }
+.fly-head .side { display: flex; } .fly-head .side.vend { justify-content: flex-end; }
+.fly-row { height: 42px; border-bottom: 1px solid var(--gs-border); }
+.fly-row:last-child { border-bottom: 0; }
+.fly-row .v { text-align: right; font-size: 14px; white-space: nowrap; }
+.fly-row .v.l1 { font-weight: 700; color: var(--gs-ink); }
+.fly-row .lvl { text-align: center; }
+.fly-row .track.vend { transform: scaleX(-1); }
+.track.comp b { background: #bfe0cf; } .track.comp i { background: var(--gs-success); }
+.track.vend b { background: #f1cdb9; } .track.vend i { background: var(--gs-danger); }
+.fly-aside { display: none; border-left: 1px solid var(--gs-border); padding-left: 20px; font-size: 13.5px; line-height: 20px; }
+.fly-aside dl { margin: 0; display: grid; gap: 12px; }
+.fly-aside dt { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.fly-aside dd { margin: 2px 0 0; }
+.fly-aside dd b { font-size: 18px; color: var(--gs-ink); }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 12px; margin-top: 10px; }
+.legend i { display: inline-block; width: 18px; height: 8px; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+
+/* config (design properties) */
+.cfg { display: grid; gap: 10px; padding-top: 4px; }
+.cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
+.cfg-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+
+/* faixas por largura do card */
+@container wg (width < 240px) {
+  .v-xs { display: block; }
+  .wg-head { padding-left: 12px; gap: 8px; }
+  .wg-icon { width: 28px; height: 28px; }
+  .wg-sub, .foot-meta, .ctrls .f-tipo, .ctrls .nat, .asset-line { display: none; }
+  .wg-body { padding: 0 12px 12px; }
+  .wg-foot { padding: 0 12px; }
+  .f-ticker { flex: 1 1 auto !important; }
+}
+@container wg (240px <= width < 520px) {
+  .v-s { display: block; }
+  .ctrls-row.two { flex-wrap: wrap; }
+  .foot-meta { display: none; }
+  .ctrls-row .field, .f-ticker { flex: 1 1 0 !important; }
+}
+@container wg (520px <= width < 760px) { .v-m { display: block; } }
+@container wg (width < 520px) { .ctrls .mkt { display: none; } }
+.ctrls .mkt-l { display: none; }
+.ctrls-row.two { justify-content: space-between; }
+.menu .mkt-item[aria-checked=true] { color: var(--gs-navy); font-weight: 700; }
+.menu .mkt-item svg { visibility: hidden; } .menu .mkt-item[aria-checked=true] svg { visibility: visible; }
+@container wg (width < 760px) { .tabs-tipo { display: none; } }
+@container wg (width >= 760px) {
+  .v-l { display: block; }
+  .ctrls .nat, .ctrls .f-tipo { display: none; }
+  .ctrls { grid-template-columns: 220px minmax(0, 1fr) auto; align-items: end; column-gap: 20px; }
+  .ctrls .mkt-l { display: inline-flex; align-self: center; }
+  .ctrls-row.two { display: none; }
+}
+@container wg (width >= 1100px) {
+  .fly-wrap { grid-template-columns: minmax(0, 1fr) 240px; }
+  .fly-aside { display: block; }
+}
+@container wg (520px <= width < 600px) {
+  .ladder-head, .rung { grid-template-columns: 18px 92px minmax(40px, 1fr) 76px 76px; column-gap: 8px; }
+  .rung .v { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3h3M4 3v20M4 23h3M22 3h-3M22 3v20M22 23h-3" stroke="#fff" stroke-width="2" fill="none"/><text x="13" y="17.5" text-anchor="middle" fill="#fff" font-family="Mulish" font-weight="700" font-size="12">B</text></svg><b>Área do Gestor</b><span>Protótipo de widget</span></header>
+
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › Limites de Posições › Proposta A</div>
+  <h1>Proposta A · Escada de agregação</h1>
+  <p>O operador escolhe o mercado, o ativo e o tipo de limite e vê L1 e L2 nos cinco níveis de agregação, do AG1 ao Mercado. As barras usam a mesma escala em todos os níveis, então a escada sobe junto com os limites. A partir de 8 colunas, comprado e vendido aparecem lado a lado.</p>
+</section>
+
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="2" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg">
+      <button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button>
+    </div></div>
+  <div class="ctl"><span class="ctl-lbl">Mercado padrão (propriedade)</span>
+    <div class="seg" id="mktSeg"><button type="button" data-v="listado" aria-pressed="true">Listado</button><button type="button" data-v="balcao" aria-pressed="false">Balcão</button></div></div>
+  <p class="demo-note">Dados fictícios, no formato real da página. O widget se adapta à largura do próprio card, não da tela.</p>
+</div>
+
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>2 + 4 + 6 colunas, 3 + 9 colunas e 12 colunas, todos com 6 linhas de altura (480px), a altura padrão deste widget.</p>
+  <div class="panel" id="panel"></div>
+</section>
+
+<script>
+/* ───────────── Dados fictícios (mesmo formato da página) ───────────── */
+const NIVEIS = ['AG1', 'AG2', 'AG3', 'INTERMEDIAÇÃO', 'MERCADO'];
+const NIVEL_DESC = { AG1: 'Nível 1', AG2: 'Nível 2', AG3: 'Nível 3', 'INTERMEDIAÇÃO': 'Intermediário', MERCADO: 'Todo o mercado' };
+const MERCADOS = {
+  listado: { label: 'Mercado Listado', total: 15758, ativos: {
+    PETR4: { ff: 4436172000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB', 'FUTURO'] },
+    VALE3: { ff: 4241530000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB', 'FUTURO'] },
+    ITUB4: { ff: 4732018000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    BBDC4: { ff: 5226790000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    BBAS3: { ff: 2849940000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    WEGE3: { ff: 1479260000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    '3TEN3': { ff: 52400000, tipos: ['TERMO', 'BTB'] },
+    '2ABU3': { ff: 18900000, tipos: ['TERMO', 'BTB'] },
+  } },
+  balcao: { label: 'Mercado Balcão', total: 31432, ativos: {
+    AAPL34: { ff: 1530000000, tipos: ['OPFLEX CALL', 'OPFLEX PUT'] },
+    MSFT34: { ff: 1210000000, tipos: ['OPFLEX CALL', 'OPFLEX PUT'] },
+    PETR4: { ff: 4436172000, tipos: ['OPFLEX CALL', 'OPFLEX PUT', 'SWAP'] },
+    VALE3: { ff: 4241530000, tipos: ['OPFLEX CALL', 'OPFLEX PUT', 'SWAP'] },
+  } },
+};
+const PCT = [0.0025, 0.005, 0.01, 0.025, 0.05];
+const TIPO_F = { 'OPÇÃO AÇÃO': 1, TERMO: .6, BTB: .8, FUTURO: .9, 'OPFLEX CALL': .4, 'OPFLEX PUT': .4, SWAP: .3, NDF: .3 };
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
+function nice(n) { if (n < 1000) return Math.round(n / 100) * 100 || 100; const p = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }
+function limite(mkt, tk, tipo, nat, nivel) {
+  const a = MERCADOS[mkt].ativos[tk]; if (!a || !a.tipos.includes(tipo)) return null;
+  const i = NIVEIS.indexOf(nivel), k = tk + tipo + nat + nivel;
+  const l1 = nice(a.ff * PCT[i] * TIPO_F[tipo] * (nat === 'VENDIDO' ? .85 : 1) * (.8 + .4 * hash(k)));
+  const l2 = nice(l1 * (1.4 + 1.1 * hash(k + '2')));
+  return { l1, l2 };
+}
+const fmt = new Intl.NumberFormat('pt-BR');
+const cmp = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+const ATUALIZACAO = '09/12/2026 às 00:00';
+
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const I = {
+  ladder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20h4v-4h4v-4h4V8h4V4"/><path d="M4 20V4"/></svg>',
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+  arrow: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  left: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  refresh: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>',
+  download: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+  gear: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  ext: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  empty: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+  error: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/></svg>',
+};
+
+/* ───────────── Widget ───────────── */
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/limites-posicoes';
+let uid = 0;
+const instances = [];
+
+function createWidget(slot, props = {}) {
+  const id = 'wa' + (++uid);
+  const w = { id, slot, state: 'normal', mkt: props.mercado || 'listado', ticker: props.ativoPadrao || 'PETR4', tipo: null, nat: props.natureza || 'COMPRADO', nivel: NIVEIS.indexOf(props.nivelPadrao || 'AG1'), title: props.title || 'Limites de Posições', query: '', configuring: false };
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('change', e => onChange(w, e));
+  slot.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(w); if (e.key === 'Enter' && e.target.matches('[data-ticker]')) { e.preventDefault(); commitTicker(w, e.target.value); } });
+  document.addEventListener('click', e => { if (!slot.contains(e.target)) closeMenu(w); });
+  render(w);
+  return w;
+}
+
+function ativo(w) { return MERCADOS[w.mkt].ativos[w.ticker]; }
+function ensureTipo(w) { const a = ativo(w); if (a && !a.tipos.includes(w.tipo)) w.tipo = a.tipos[0]; }
+
+function render(w) {
+  ensureTipo(w);
+  const M = MERCADOS[w.mkt], a = ativo(w);
+  const busy = w.state === 'loading';
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${I.ladder}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t" title="${w.title}">${w.title}</h2>
+        <div class="wg-sub">${M.label} · Atualizado em ${ATUALIZACAO}</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${w.title}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu" id="${w.id}-menu">
+      ${mktMenu(w)}
+      <button role="menuitem" data-act="refresh">${I.refresh} Atualizar</button>
+      <button role="menuitem" data-act="export">${I.download} Exportar consulta (CSV)</button>
+      <button role="menuitem" data-act="config">${I.gear} Configurar widget</button>
+      <hr><button role="menuitem" data-act="open">${I.ext} Abrir página completa</button>
+    </div>
+    <div class="wg-body">${w.configuring ? configView(w) : bodyView(w, a, busy)}</div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num">${fmt.format(M.total)} limites no ${M.label.replace('Mercado ', 'mercado ')}</span>
+    </footer>
+  </section>`;
+}
+
+function controls(w, a, busy) {
+  const tickers = Object.keys(MERCADOS[w.mkt].ativos);
+  const tipos = a ? a.tipos : [];
+  const dis = busy || w.state === 'error' ? 'disabled' : '';
+  return `
+  <div class="ctrls">
+    <div class="ctrls-row">
+      <div class="field f-ticker"><span class="lbl">Ativo (ticker)</span>
+        <input data-ticker list="${w.id}-dl" value="${w.query || w.ticker}" aria-label="Ativo (ticker)" autocomplete="off" spellcheck="false" ${dis}>${I.search}
+        <datalist id="${w.id}-dl">${tickers.map(t => `<option value="${t}">`).join('')}</datalist></div>
+      <div class="field f-tipo"><span class="lbl">Tipo de Limite</span>
+        <select data-tipo aria-label="Tipo de Limite" ${dis || (!a ? 'disabled' : '')}>${tipos.map(t => `<option ${t === w.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
+    </div>
+    <div class="ctrls-row two">
+      <div class="nat" role="group" aria-label="Natureza">${['COMPRADO', 'VENDIDO'].map(n => `<button type="button" data-n="${n}" data-act="nat" aria-pressed="${w.nat === n}" ${dis}>${n}</button>`).join('')}</div>
+      ${mktSeg(w, busy ? 'disabled' : '')}
+    </div>
+    ${a && w.state === 'normal' ? `<div class="tabs tabs-tipo" role="tablist" aria-label="Tipo de Limite">${tipos.map(t => `<button role="tab" data-act="tipo" data-v="${t}" aria-selected="${t === w.tipo}">${t}</button>`).join('')}</div>` : '<span></span>'}
+    ${mktSeg(w, busy ? 'disabled' : '', 'mkt-l')}
+  </div>`;
+}
+
+function bodyView(w, a, busy) {
+  let data;
+  if (busy) data = skeleton();
+  else if (w.state === 'error') data = `<div class="state-box">${I.error}<p>Não foi possível carregar os limites.</p><small>Verifique a conexão e tente de novo.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else if (w.state === 'empty' || !a) {
+    const q = w.query || '';
+    data = `<div class="state-box">${I.empty}<p>Nenhum limite encontrado para <b>${q || 'este ativo'}</b> no ${MERCADOS[w.mkt].label}.</p><small>Confira o ticker ou consulte a página completa.</small><button class="btn-text" data-act="clear">Limpar busca</button></div>`;
+  } else data = dataViews(w, a);
+  return controls(w, a, busy) + data;
+}
+
+function skeleton() {
+  return `<div aria-hidden="true" style="display:grid;gap:14px;padding-top:6px">${[0,1,2,3,4].map(i => `<div style="display:grid;grid-template-columns:60px 1fr 50px;gap:12px;align-items:center"><div class="sk" style="height:12px"></div><div class="sk" style="height:10px"></div><div class="sk" style="height:12px"></div></div>`).join('')}</div><span class="sr" role="status">Carregando limites…</span>`;
+}
+
+function dataViews(w, a) {
+  const rows = NIVEIS.map(n => ({ n, c: limite(w.mkt, w.ticker, w.tipo, 'COMPRADO', n), v: limite(w.mkt, w.ticker, w.tipo, 'VENDIDO', n), s: limite(w.mkt, w.ticker, w.tipo, w.nat, n) }));
+  const cur = rows[w.nivel];
+  const sc = (v, max) => Math.max(.6, v / max * 100).toFixed(2);
+  const maxS = Math.max(...rows.map(r => r.s.l2)), maxB = Math.max(...rows.flatMap(r => [r.c.l2, r.v.l2]));
+  const bar = (r, max, cls = '') => `<span class="track ${cls}"><b style="width:${sc(r.l2, max)}%"></b><i style="left:${sc(r.l1, max)}%"></i></span>`;
+  const ffLine = `<div class="asset-line"><b>${w.ticker}</b><span>${w.tipo}</span><span class="ff num" title="Free Float: ${fmt.format(a.ff)}">Free Float ${cmp.format(a.ff)}</span></div>`;
+
+  const xs = `<div class="v-xs">
+    <div class="xs-summary">${MERCADOS[w.mkt].label.replace('Mercado ', '')} · ${w.tipo} · <span style="color:${w.nat === 'COMPRADO' ? 'var(--gs-success)' : 'var(--gs-danger)'}">${w.nat}</span></div>
+    <div class="stepper" role="group" aria-label="Nível de agregação">
+      <button class="icon-btn" data-act="lvl" data-d="-1" aria-label="Nível anterior" ${w.nivel === 0 ? 'disabled' : ''}>${I.left}</button>
+      <b aria-live="polite">${NIVEIS[w.nivel] === 'INTERMEDIAÇÃO' ? 'INTERMED.' : NIVEIS[w.nivel]}</b>
+      <button class="icon-btn" data-act="lvl" data-d="1" aria-label="Próximo nível" ${w.nivel === 4 ? 'disabled' : ''}>${I.right}</button></div>
+    <div class="xs-vals">
+      <div class="xs-val"><span>LIMITE L1</span><b class="num" title="${fmt.format(cur.s.l1)}">${cmp.format(cur.s.l1)}</b></div>
+      <div class="xs-val"><span>LIMITE L2</span><b class="num" title="${fmt.format(cur.s.l2)}">${cmp.format(cur.s.l2)}</b></div>
+    </div></div>`;
+
+  const s = `<div class="v-s">${ffLine}
+    <table class="lst"><caption class="sr">Limites ${w.nat} de ${w.ticker} em ${w.tipo} por nível de agregação</caption>
+    <thead><tr><th scope="col">Nível</th><th scope="col">L1</th><th scope="col">L2</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${r.n}</td><td class="l1 num" title="${fmt.format(r.s.l1)}">${short(r.s.l1)}</td><td class="l2 num" title="${fmt.format(r.s.l2)}">${short(r.s.l2)}</td></tr>`).join('')}</tbody></table></div>`;
+
+  const m = `<div class="v-m">${ffLine}
+    <div class="ladder-head" aria-hidden="true"><span></span><span>Nível</span><span>Barra = L2 · marca = L1</span><span>Limite L1</span><span>Limite L2</span></div>
+    <ol class="ladder" aria-label="Limites ${w.nat} por nível de agregação, do AG1 ao Mercado">
+    ${rows.map(r => `<li class="rung"><span class="rail" aria-hidden="true"></span>
+      <span class="lvl">${r.n}<small>${NIVEL_DESC[r.n]}</small></span>
+      ${bar(r.s, maxS)}
+      <span class="v l1 num">${fmt.format(r.s.l1)}</span><span class="v num">${fmt.format(r.s.l2)}</span></li>`).join('')}
+    </ol></div>`;
+
+  const l = `<div class="v-l"><div class="fly-wrap"><div>
+    <div class="fly-head" aria-hidden="true"><span class="r">L2</span><span class="r">L1</span><span class="side vend"><span class="badge VENDIDO">Vendido</span></span><span class="c">Nível</span><span class="side"><span class="badge COMPRADO">Comprado</span></span><span class="r">L1</span><span class="r">L2</span></div>
+    <table class="sr"><caption>Limites de ${w.ticker} em ${w.tipo}, vendido e comprado, por nível</caption><thead><tr><th>Nível</th><th>Vendido L1</th><th>Vendido L2</th><th>Comprado L1</th><th>Comprado L2</th></tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${r.n}</th><td>${fmt.format(r.v.l1)}</td><td>${fmt.format(r.v.l2)}</td><td>${fmt.format(r.c.l1)}</td><td>${fmt.format(r.c.l2)}</td></tr>`).join('')}</tbody></table>
+    <div aria-hidden="true">${rows.map(r => `<div class="fly-row">
+      <span class="v num">${fmt.format(r.v.l2)}</span><span class="v l1 num">${fmt.format(r.v.l1)}</span>
+      ${bar(r.v, maxB, 'vend')}
+      <span class="lvl">${r.n}<small>${NIVEL_DESC[r.n]}</small></span>
+      ${bar(r.c, maxB, 'comp')}
+      <span class="v l1 num">${fmt.format(r.c.l1)}</span><span class="v num">${fmt.format(r.c.l2)}</span></div>`).join('')}</div>
+    <div class="legend"><span>Todos os níveis na mesma escala, de 0 a ${fmt.format(maxB)}. A barra vai até o L2 e a marca indica o L1.</span></div>
+    </div>
+    <aside class="fly-aside" aria-label="Sobre o ativo"><dl>
+      <div><dt>Free Float</dt><dd><b class="num">${fmt.format(a.ff)}</b><br>ações em livre circulação, base de cálculo de L1 e L2</dd></div>
+      <div><dt>Limite L1</dt><dd>Primeiro patamar quantitativo.</dd></div>
+      <div><dt>Limite L2</dt><dd>Segundo patamar quantitativo.</dd></div>
+      <div><dt>Vencimento</dt><dd>Limites sem vencimento específico. Limites por vencimento ficam na página completa.</dd></div>
+    </dl></aside></div></div>`;
+  return xs + s + m + l;
+}
+
+function mktSeg(w, dis, cls = '') { return `<div class="seg mkt ${cls}" role="group" aria-label="Mercado">${Object.entries(MERCADOS).map(([k, m]) => `<button type="button" data-act="mkt" data-v="${k}" aria-pressed="${w.mkt === k}" title="${m.label} (${fmt.format(m.total)} limites)" ${dis}>${m.label.replace('Mercado ', '')}</button>`).join('')}</div>`; }
+function mktMenu(w) { return Object.entries(MERCADOS).map(([k, m]) => `<button role="menuitemradio" class="mkt-item" aria-checked="${w.mkt === k}" data-act="mkt" data-v="${k}">${I.check} ${m.label}</button>`).join('') + '<hr>'; }
+function setMkt(w, v) { w.mkt = v; w.query = ''; if (!MERCADOS[v].ativos[w.ticker]) w.ticker = Object.keys(MERCADOS[v].ativos)[0]; if (w.open) w.open.clear(); }
+function short(n) { return n >= 10000000 ? cmp.format(n) : fmt.format(n); }
+
+function configView(w) {
+  const tickers = Object.keys(MERCADOS[w.mkt].ativos);
+  return `<form class="cfg" data-cfg><h3>Configurar widget</h3>
+    <div class="field"><span class="lbl">Título</span><input name="title" value="${w.title}" style="text-transform:none"></div>
+    <div class="field"><span class="lbl">Ativo padrão</span><select name="ticker">${tickers.map(t => `<option ${t === w.ticker ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
+    <div class="field"><span class="lbl">Natureza padrão</span><select name="nat">${['COMPRADO', 'VENDIDO'].map(n => `<option ${n === w.nat ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
+    <div class="field"><span class="lbl">Nível padrão (até 2 colunas)</span><select name="nivel">${NIVEIS.map((n, i) => `<option value="${i}" ${i === w.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
+    <div class="cfg-actions"><button type="button" class="btn-text" data-act="cfg-cancel">Cancelar</button><button type="button" class="btn-outline" data-act="cfg-save">Salvar</button></div></form>`;
+}
+
+function closeMenu(w) { const m = w.slot.querySelector('.menu'); if (m && m.classList.contains('open')) { m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); } }
+
+function load(w, then = 'normal') { w.state = 'loading'; render(w); setTimeout(() => { w.state = then; render(w); }, 900); }
+
+function commitTicker(w, v) {
+  v = (v || '').trim().toUpperCase();
+  if (v.length < 3) return;
+  if (MERCADOS[w.mkt].ativos[v]) { w.ticker = v; w.query = ''; w.state = 'normal'; }
+  else { w.query = v; w.ticker = v; }
+  render(w);
+  w.slot.querySelector('[data-ticker]')?.focus();
+}
+
+function onChange(w, e) {
+  const t = e.target;
+  if (t.matches('[data-ticker]')) commitTicker(w, t.value);
+  else if (t.matches('[data-tipo]')) { w.tipo = t.value; render(w); w.slot.querySelector('[data-tipo]')?.focus(); }
+}
+
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button').focus(); return; }
+  closeMenu(w);
+  if (act === 'mkt') { setMkt(w, b.dataset.v); render(w); w.slot.querySelector(`.mkt:not([style*=none]) [data-v=${w.mkt}]`)?.focus(); return; }
+  if (act === 'nat') { w.nat = b.dataset.n; render(w); w.slot.querySelector(`[data-n=${w.nat}]`)?.focus(); }
+  else if (act === 'tipo') { w.tipo = b.dataset.v; render(w); w.slot.querySelector(`[data-act=tipo][data-v="${w.tipo}"]`)?.focus(); }
+  else if (act === 'lvl') { w.nivel = Math.max(0, Math.min(4, w.nivel + (+b.dataset.d))); render(w); const btn = w.slot.querySelector(`[data-act=lvl][data-d="${b.dataset.d}"]`); (btn && !btn.disabled ? btn : w.slot.querySelector('[data-act=lvl]:not([disabled])'))?.focus(); }
+  else if (act === 'refresh' || act === 'retry') load(w);
+  else if (act === 'clear') { w.query = ''; w.ticker = Object.keys(MERCADOS[w.mkt].ativos)[0]; w.state = 'normal'; render(w); w.slot.querySelector('[data-ticker]')?.focus(); }
+  else if (act === 'open') window.open(PAGE_URL, '_blank', 'noopener');
+  else if (act === 'export') exportCsv(w);
+  else if (act === 'config') { w.configuring = true; render(w); w.slot.querySelector('[data-cfg] input')?.focus(); }
+  else if (act === 'cfg-cancel') { w.configuring = false; render(w); }
+  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value || w.title; w.ticker = f.ticker.value; w.nat = f.nat.value; w.nivel = +f.nivel.value; w.query = ''; w.configuring = false; render(w); }
+}
+
+function exportCsv(w) {
+  const rows = [['Ativo', 'Tipo de Limite', 'Natureza', 'Nível de Agregação', 'Limite L1', 'Limite L2']];
+  for (const nat of ['COMPRADO', 'VENDIDO']) for (const n of NIVEIS) { const r = limite(w.mkt, w.ticker, w.tipo, nat, n); if (r) rows.push([w.ticker, w.tipo, nat, n, r.l1, r.l2]); }
+  const blob = new Blob([rows.map(r => r.join(';')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `limites-${w.ticker}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ───────────── Demonstração ───────────── */
+const colW = span => span * 100 + (span - 1) * 16;
+const main = document.getElementById('main');
+const span = document.getElementById('span'), out = document.getElementById('spanOut');
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; const band = colW(s) < 240 ? 'XS' : colW(s) < 420 ? 'S' : colW(s) < 760 ? 'M' : colW(s) < 1100 ? 'L' : 'XL'; out.textContent = `${s} colunas · ${colW(s)}px · faixa ${band}`; }
+span.addEventListener('input', setSpan); setSpan();
+createWidget(main);
+
+const panel = document.getElementById('panel');
+[[2, 'PETR4', 'AG1'], [4, 'VALE3', 'AG1'], [6, 'ITUB4', 'AG1'], [3, '3TEN3', 'AG2'], [9, 'PETR4', 'AG1'], [12, 'BBAS3', 'AG1']].forEach(([s, tk, nv]) => {
+  const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+  const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
+  const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
+  panel.append(slot); createWidget(holder, { ativoPadrao: tk, nivelPadrao: nv }); slot.append(tag);
+});
+
+function segBind(id, fn) { const g = document.getElementById(id); g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.v); }); }
+segBind('stateSeg', v => instances.forEach(w => { w.configuring = false; w.query = ''; if (!ativo(w)) w.ticker = Object.keys(MERCADOS[w.mkt].ativos)[0]; if (v === 'empty') { w.ticker = w.query = 'XPTO3'; v = 'normal'; } w.state = v; render(w); }));
+segBind('mktSeg', v => instances.forEach(w => { setMkt(w, v); render(w); }));
+</script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limites de Posições · Proposta C · Consulta de limite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties
+  title:        string                                  = "Consulta de limite"
+  colSpan:      2..12                                   = 6
+  rows:         número de linhas de 80px                = 6 (mínimo 5)
+  mercado:      "listado" | "balcao"                    = "listado"
+  ativoPadrao:  string (ticker)                         = "PETR4"
+  tipoPadrao:   string (Tipo de Limite)                 = primeiro tipo disponível do ativo
+  natureza:     "COMPRADO" | "VENDIDO"                  = "COMPRADO"
+  nivel:        "AG1".."MERCADO"                        = "AG1"
+  recentes:     número de consultas recentes guardadas  = 4
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 6;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: #cdeefa; color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 34ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter) + 22px); }
+.panel .slot { width: auto; height: auto; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.panel .slot { margin-top: 22px; }
+.panel { row-gap: calc(var(--gutter) + 22px); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.icon-btn:disabled { color: var(--gs-text-muted); cursor: default; background: transparent; }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 220px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+/* campos "filled" da app */
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); min-width: 0; }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input, .field select { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 30px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); appearance: none; border-radius: 3px 3px 0 0; text-overflow: ellipsis; }
+.field input { text-transform: uppercase; }
+.field input::placeholder { text-transform: none; font-weight: 400; color: #8a919b; }
+.field input:focus, .field select:focus { outline: none; }
+.field svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+.field-hint { font-size: 12px; line-height: 16px; color: var(--gs-danger); margin-top: 4px; }
+
+.nat { display: inline-flex; gap: 6px; }
+.nat button { height: 32px; padding: 0 12px; border-radius: var(--gs-radius-badge); border: 1px solid var(--gs-border); background: #fff; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease); }
+.nat button[data-n=COMPRADO] { color: var(--gs-success); }
+.nat button[data-n=VENDIDO] { color: var(--gs-danger); }
+.nat button[aria-pressed=true][data-n=COMPRADO] { background: var(--gs-success); border-color: var(--gs-success); color: #fff; }
+.nat button[aria-pressed=true][data-n=VENDIDO] { background: var(--gs-danger); border-color: var(--gs-danger); color: #fff; }
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--gs-radius-badge); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; line-height: 22px; white-space: nowrap; }
+.badge.COMPRADO { background: var(--gs-success); } .badge.VENDIDO { background: var(--gs-danger); }
+
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--gs-border); overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: none; border: 0; background: none; height: 36px; padding: 0 16px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); cursor: pointer; box-shadow: inset 0 -3px 0 transparent; transition: box-shadow var(--gs-dur-fast) var(--gs-ease); }
+.tabs button[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--gs-accent); }
+.tabs button:hover { color: var(--gs-navy); }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 6px 4px; }
+
+/* estados */
+.state-box { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 32ch; }
+.state-box small { font-size: 12px; line-height: 16px; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* ───────────── Proposta C: consulta em frase ───────────── */
+.cq { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.q { margin: 4px 0 0; font-size: 18px; line-height: 46px; color: var(--gs-navy); }
+.q .w { white-space: nowrap; }
+.tok { display: inline-flex; flex-direction: column; position: relative; vertical-align: middle; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -2px 0 var(--gs-accent-soft); margin: 0 2px; line-height: 20px; }
+.tok:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); background: #eef8fc; }
+.tok .tl { display: none; font-size: 11px; line-height: 14px; color: var(--gs-text); padding: 4px 10px 0; pointer-events: none; }
+.tok input, .tok select { height: 36px; border: 0; background: transparent; appearance: none; padding: 0 28px 0 10px; font-size: 16px; font-weight: 700; color: var(--gs-text-strong); field-sizing: content; min-width: 64px; max-width: 100%; border-radius: 3px 3px 0 0; text-overflow: ellipsis; }
+.tok input { text-transform: uppercase; min-width: 7ch; padding-right: 30px; }
+.tok input:focus, .tok select:focus { outline: none; }
+.tok svg { position: absolute; right: 8px; bottom: 10px; pointer-events: none; color: var(--gs-text-strong); }
+.tok.nat-COMPRADO select { color: var(--gs-success); } .tok.nat-VENDIDO select { color: var(--gs-danger); }
+.q-hint { font-size: 12px; line-height: 16px; color: var(--gs-danger); margin: 4px 0 0; }
+
+.ans { display: flex; align-items: flex-end; gap: 32px; flex-wrap: wrap; padding: 16px 0 0; border-top: 1px solid var(--gs-border); }
+.ans-v { display: grid; }
+.ans-v > span { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.5px; color: var(--gs-text); }
+.ans-v b { font-size: 32px; line-height: 38px; font-weight: 700; color: var(--gs-navy); letter-spacing: -.5px; }
+.ans-v.l2 b { font-size: 24px; line-height: 30px; font-weight: 600; color: var(--gs-text-strong); }
+.ans .copy { margin-left: auto; align-self: center; }
+.ans-note { margin: 8px 0 0; font-size: 13.5px; line-height: 20px; }
+.ans b.fresh { animation: rise 320ms var(--gs-ease); }
+@keyframes rise { from { opacity: .2; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.copied { font-size: 12px; color: var(--gs-success); font-weight: 700; align-self: center; }
+
+.rec h3 { margin: 0 0 8px; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.rec ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rec button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-pill); background: #fff; font-size: 12px; color: var(--gs-text-strong); cursor: pointer; white-space: nowrap; transition: border-color var(--gs-dur-fast) var(--gs-ease), background var(--gs-dur-fast) var(--gs-ease); }
+.rec button b { color: var(--gs-ink); }
+.rec button:hover { border-color: var(--gs-primary); background: #f0f6fe; }
+
+.ctx { display: none; }
+.ctx h3 { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--gs-navy); }
+.ctx h3 small { display: block; font-size: 12px; font-weight: 400; color: var(--gs-text); }
+.ctx table { width: 100%; border-collapse: collapse; }
+.ctx th { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text-strong); text-align: right; padding: 0 6px 6px; border-bottom: 1px solid var(--gs-border); white-space: nowrap; }
+.ctx thead tr:first-child th { text-align: center; border-bottom: 0; padding-bottom: 4px; }
+.ctx th[scope=row] { text-align: left; color: var(--gs-navy); padding: 0 6px 0 0; font-size: 11px; }
+.ctx td { padding: 0; border-bottom: 1px solid var(--gs-border); height: 42px; }
+.ctx tbody tr:last-child td, .ctx tbody tr:last-child th { border-bottom: 0; }
+.ctx tbody tr:nth-child(even) td, .ctx tbody tr:nth-child(even) th { background: var(--gs-bg-subtle); }
+.ctx th[scope=row] { padding-left: 8px !important; }
+.tok select option { color: var(--gs-text-strong); }
+.ctx tbody th { border-bottom: 1px solid var(--gs-border); }
+.ctx td button { width: 100%; height: 100%; border: 0; background: none; text-align: right; padding: 0 6px; font-size: 13.5px; cursor: pointer; white-space: nowrap; border-radius: 2px; }
+.ctx td button:hover { background: var(--gs-bg-subtle); color: var(--gs-navy); }
+.ctx td.cur button { background: #e6f6fc; box-shadow: inset 0 -2px 0 var(--gs-accent); color: var(--gs-navy); font-weight: 700; }
+.ctx .sep { border-left: 1px solid var(--gs-border); }
+
+@container wg (width < 420px) {
+  .q { line-height: 20px; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q .w { display: none; }
+  .tok { margin: 0; width: 100%; }
+  .tok .tl { display: block; }
+  .tok input, .tok select { width: 100%; height: 26px; font-size: 14px; field-sizing: fixed; }
+  .tok svg { bottom: 6px; }
+  .ans { gap: 16px; padding-top: 12px; }
+  .ans-v b { font-size: 26px; line-height: 32px; }
+  .ans-v.l2 b { font-size: 18px; line-height: 24px; }
+  .rec li:nth-child(n+3), .ans-note { display: none; }
+  .foot-meta { display: none; }
+  .cq { gap: 14px; }
+}
+@container wg (width < 240px) {
+  .wg-head { padding-left: 12px; gap: 8px; }
+  .wg-icon { width: 28px; height: 28px; }
+  .wg-sub, .rec, .ans .copy, .ans-note { display: none; }
+  .wg-body { padding: 0 12px 12px; }
+  .wg-foot { padding: 0 12px; }
+  .q { grid-template-columns: 1fr; gap: 4px; }
+  .cq { gap: 10px; }
+  .ans { padding-top: 8px; }
+  .tok input, .tok select { height: 24px; font-size: 13px; }
+  .ans { flex-direction: column; align-items: stretch; gap: 6px; }
+}
+@container wg (width >= 760px) {
+  .cq { grid-template-columns: minmax(0, 1fr) minmax(300px, .9fr); column-gap: 32px; align-items: start; }
+  .ctx { display: block; grid-column: 2; grid-row: 1 / span 3; border-left: 1px solid var(--gs-border); padding-left: 24px; }
+}
+@container wg (760px <= width < 1100px) { .ctx .other { display: none; } .ctx .sep { border-left: 0; } }
+@container wg (width >= 1100px) { .cq { grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); } .q { font-size: 20px; } }
+
+/* config (design properties) */
+.cfg { display: grid; gap: 10px; padding-top: 4px; }
+.cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
+.cfg-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3h3M4 3v20M4 23h3M22 3h-3M22 3v20M22 23h-3" stroke="#fff" stroke-width="2" fill="none"/><text x="13" y="17.5" text-anchor="middle" fill="#fff" font-family="Mulish" font-weight="700" font-size="12">B</text></svg><b>Área do Gestor</b><span>Protótipo de widget</span></header>
+
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › Limites de Posições › Proposta C</div>
+  <h1>Proposta C · Consulta de limite</h1>
+  <p>A pergunta do operador vira uma frase editável: “Limite de PETR4 em OPÇÃO AÇÃO, COMPRADO, nível AG1, no Mercado Listado”. Cada termo sublinhado é um campo. A resposta (L1 e L2) aparece logo abaixo e as últimas consultas ficam a um clique. A partir de 8 colunas, uma tabela ao lado mostra os outros níveis e naturezas do mesmo ativo.</p>
+</section>
+
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="2" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg">
+      <button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button>
+    </div></div>
+  <div class="ctl"><span class="ctl-lbl">Mercado padrão (propriedade)</span>
+    <div class="seg" id="mktSeg"><button type="button" data-v="listado" aria-pressed="true">Listado</button><button type="button" data-v="balcao" aria-pressed="false">Balcão</button></div></div>
+  <p class="demo-note">Dados fictícios, no formato real da página. O widget se adapta à largura do próprio card, não da tela.</p>
+</div>
+
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>2 + 4 + 6 colunas, 3 + 9 colunas e 12 colunas, todos com 6 linhas de altura (480px), a altura padrão deste widget.</p>
+  <div class="panel" id="panel"></div>
+</section>
+
+<script>
+/* ───────────── Dados fictícios (mesmo formato da página) ───────────── */
+const NIVEIS = ['AG1', 'AG2', 'AG3', 'INTERMEDIAÇÃO', 'MERCADO'];
+const NIVEL_DESC = { AG1: 'Nível 1', AG2: 'Nível 2', AG3: 'Nível 3', 'INTERMEDIAÇÃO': 'Intermediário', MERCADO: 'Todo o mercado' };
+const MERCADOS = {
+  listado: { label: 'Mercado Listado', total: 15758, ativos: {
+    PETR4: { ff: 4436172000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB', 'FUTURO'] },
+    VALE3: { ff: 4241530000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB', 'FUTURO'] },
+    ITUB4: { ff: 4732018000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    BBDC4: { ff: 5226790000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    BBAS3: { ff: 2849940000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    WEGE3: { ff: 1479260000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    '3TEN3': { ff: 52400000, tipos: ['TERMO', 'BTB'] },
+    '2ABU3': { ff: 18900000, tipos: ['TERMO', 'BTB'] },
+  } },
+  balcao: { label: 'Mercado Balcão', total: 31432, ativos: {
+    AAPL34: { ff: 1530000000, tipos: ['OPFLEX CALL', 'OPFLEX PUT'] },
+    MSFT34: { ff: 1210000000, tipos: ['OPFLEX CALL', 'OPFLEX PUT'] },
+    PETR4: { ff: 4436172000, tipos: ['OPFLEX CALL', 'OPFLEX PUT', 'SWAP'] },
+    VALE3: { ff: 4241530000, tipos: ['OPFLEX CALL', 'OPFLEX PUT', 'SWAP'] },
+  } },
+};
+const PCT = [0.0025, 0.005, 0.01, 0.025, 0.05];
+const TIPO_F = { 'OPÇÃO AÇÃO': 1, TERMO: .6, BTB: .8, FUTURO: .9, 'OPFLEX CALL': .4, 'OPFLEX PUT': .4, SWAP: .3, NDF: .3 };
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
+function nice(n) { if (n < 1000) return Math.round(n / 100) * 100 || 100; const p = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }
+function limite(mkt, tk, tipo, nat, nivel) {
+  const a = MERCADOS[mkt].ativos[tk]; if (!a || !a.tipos.includes(tipo)) return null;
+  const i = NIVEIS.indexOf(nivel), k = tk + tipo + nat + nivel;
+  const l1 = nice(a.ff * PCT[i] * TIPO_F[tipo] * (nat === 'VENDIDO' ? .85 : 1) * (.8 + .4 * hash(k)));
+  const l2 = nice(l1 * (1.4 + 1.1 * hash(k + '2')));
+  return { l1, l2 };
+}
+const fmt = new Intl.NumberFormat('pt-BR');
+const cmp = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+const ATUALIZACAO = '09/12/2026 às 00:00';
+
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const I = {
+  ladder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20h4v-4h4v-4h4V8h4V4"/><path d="M4 20V4"/></svg>',
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+  arrow: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  left: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  refresh: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>',
+  download: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+  gear: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  ext: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  empty: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+  error: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/></svg>',
+};
+
+Object.assign(I, {
+  ask: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M8 10.5h5M10.5 8v5"/></svg>',
+  copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+  hist: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4l3 2"/></svg>',
+});
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/limites-posicoes';
+const naturezas = () => ['COMPRADO', 'VENDIDO'];
+const RECENT0 = { listado: [['VALE3', 'TERMO', 'VENDIDO', 'AG2'], ['ITUB4', 'OPÇÃO AÇÃO', 'COMPRADO', 'AG1'], ['3TEN3', 'BTB', 'COMPRADO', 'AG3']], balcao: [['AAPL34', 'OPFLEX PUT', 'VENDIDO', 'AG1'], ['VALE3', 'SWAP', 'COMPRADO', 'AG2']] };
+let uid = 0;
+const instances = [];
+
+function createWidget(slot, props = {}) {
+  const w = { id: 'wc' + (++uid), slot, state: 'normal', mkt: props.mercado || 'listado', title: props.title || 'Consulta de limite', ticker: props.ativoPadrao || 'PETR4', query: '', tipo: props.tipoPadrao || null, nat: props.natureza || 'COMPRADO', nivel: props.nivel || 'AG1',
+    recentBy: { listado: RECENT0.listado.map(r => [...r]), balcao: RECENT0.balcao.map(r => [...r]) }, configuring: false, fresh: false, copied: false, err: '' };
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('change', e => onChange(w, e));
+  slot.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(w); if (e.key === 'Enter' && e.target.matches('[data-ticker]')) { e.preventDefault(); commitTicker(w, e.target.value); } });
+  document.addEventListener('click', e => { if (!slot.contains(e.target)) closeMenu(w); });
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+const ativo = w => MERCADOS[w.mkt].ativos[w.ticker];
+function ensure(w) { const a = ativo(w); if (a && !a.tipos.includes(w.tipo)) w.tipo = a.tipos[0]; if (!naturezas(w.tipo).includes(w.nat)) w.nat = 'COMPRADO'; }
+
+function render(w) {
+  ensure(w);
+  const M = MERCADOS[w.mkt], busy = w.state === 'loading';
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${I.ask}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t" title="${w.title}">${w.title}</h2>
+        <div class="wg-sub">Limites de Posições · ${M.label}</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${w.title}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">
+      <button role="menuitem" data-act="refresh">${I.refresh} Atualizar</button>
+      <button role="menuitem" data-act="config">${I.gear} Configurar widget</button>
+      <button role="menuitem" data-act="clear-rec">${I.hist} Limpar consultas recentes</button>
+      <hr><button role="menuitem" data-act="open">${I.ext} Abrir página completa</button>
+    </div>
+    <div class="wg-body">${w.configuring ? configView(w) : bodyView(w, busy)}</div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta">Atualizado em ${ATUALIZACAO}</span>
+    </footer>
+  </section>`;
+  w.fresh = false; w.copied = false;
+  fit(w);
+}
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  body.querySelectorAll('[data-fit] > [hidden]').forEach(e => { e.hidden = false; });
+  if (w.showAll) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
+  body.querySelectorAll('[data-fit]').forEach(list => {
+    if (!list.getClientRects().length) return;
+    const items = [...list.children]; if (!items.length || items[items.length - 1].getBoundingClientRect().bottom <= limit) return;
+    const room = list.dataset.fit === 'more' ? 36 : 0; let n = 0;
+    items.forEach(it => { if (it.getBoundingClientRect().bottom > limit - room) { it.hidden = true; if (!it.classList.contains('detail')) n++; } });
+    if (room && n) (list.closest('table') || list).insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all">Mostrar mais ${n} ${n > 1 ? 'ativos' : 'ativo'}</button>`);
+  });
+}
+
+function sentence(w, dis) {
+  const a = ativo(w), tipos = a ? a.tipos : [], tickers = Object.keys(MERCADOS[w.mkt].ativos);
+  const sel = (f, label, opts, val, cls = '', always = false) => `<label class="tok ${cls}"><span class="tl">${label}</span><select data-f="${f}" ${dis || (!a && !always ? 'disabled' : '')}>${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${v}" ${v === val ? 'selected' : ''}>${t}</option>`; }).join('')}</select>${I.chev}</label>`;
+  return `<p class="q" role="group" aria-label="Consulta de limite">
+    <span class="w">Limite de</span>
+    <label class="tok"><span class="tl">Ativo</span><input data-ticker list="${w.id}-dl" value="${w.query || w.ticker}" aria-label="Ativo (ticker)" autocomplete="off" spellcheck="false" ${dis}>${I.search}<datalist id="${w.id}-dl">${tickers.map(t => `<option value="${t}">`).join('')}</datalist></label>
+    <span class="w">em</span>
+    ${sel('tipo', 'Tipo de Limite', tipos, w.tipo)}<span class="w">,</span>
+    ${sel('nat', 'Natureza', naturezas(w.tipo), w.nat, 'nat-' + w.nat.replace(' ', '_'))}<span class="w">, nível</span>
+    ${sel('nivel', 'Nível de Agregação', NIVEIS, w.nivel)}<span class="w">, no</span>
+    ${sel('mkt', 'Mercado', Object.entries(MERCADOS).map(([k, m]) => [k, m.label]), w.mkt, '', true)}
+  </p>${w.err ? `<p class="q-hint" role="alert">${w.err}</p>` : ''}`;
+}
+
+function bodyView(w, busy) {
+  const dis = busy || w.state === 'error' ? 'disabled' : '';
+  const a = ativo(w);
+  let ans;
+  if (busy) ans = `<div class="ans" aria-hidden="true"><div class="ans-v"><div class="sk" style="width:60px;height:10px;margin-bottom:8px"></div><div class="sk" style="width:150px;height:30px"></div></div><div class="ans-v"><div class="sk" style="width:60px;height:10px;margin-bottom:8px"></div><div class="sk" style="width:110px;height:24px"></div></div></div><span class="sr" role="status">Carregando limites…</span>`;
+  else if (w.state === 'error') ans = `<div class="state-box" style="min-height:0">${I.error}<p>Não foi possível carregar os limites.</p><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else if (w.state === 'empty' || !a) ans = `<div class="state-box" style="min-height:0">${I.empty}<p>Nenhum limite encontrado para <b>${w.query}</b> no ${MERCADOS[w.mkt].label}.</p><button class="btn-text" data-act="reset">Voltar para ${Object.keys(MERCADOS[w.mkt].ativos)[0]}</button></div>`;
+  else {
+    const r = limite(w.mkt, w.ticker, w.tipo, w.nat, w.nivel);
+    ans = `<div class="ans" aria-live="polite">
+      <div class="ans-v"><span>LIMITE L1</span><b class="num ${w.fresh ? 'fresh' : ''}" title="${fmt.format(r.l1)}">${fmt.format(r.l1)}</b></div>
+      <div class="ans-v l2"><span>LIMITE L2</span><b class="num ${w.fresh ? 'fresh' : ''}" title="${fmt.format(r.l2)}">${fmt.format(r.l2)}</b></div>
+      ${w.copied ? '<span class="copied" role="status">Copiado</span>' : ''}<button class="icon-btn copy" data-act="copy" aria-label="Copiar resposta" title="Copiar resposta">${I.copy}</button>
+    </div>
+    <p class="ans-note num">Limite sem vencimento específico. Free Float de ${w.ticker}: ${fmt.format(a.ff)} ações.</p>`;
+  }
+  const rec = w.recentBy[w.mkt];
+  const recent = rec.length && w.state === 'normal' ? `<div class="rec"><h3>Consultas recentes</h3><ul data-fit="hide">${rec.map((q, i) => `<li><button data-act="rec" data-i="${i}" aria-label="Consultar ${q.join(', ')}">${I.hist}<b>${q[0]}</b> ${q[1]} · ${q[2]} · ${q[3]}</button></li>`).join('')}</ul></div>` : '';
+  const ctx = a && w.state === 'normal' ? context(w, a) : '';
+  return `<div class="cq"><div>${sentence(w, dis)}</div><div>${ans}</div>${recent}${ctx}</div>`;
+}
+
+function context(w, a) {
+  const nats = ['COMPRADO', 'VENDIDO'];
+  const oth = n => n === w.nat ? '' : 'other';
+  return `<div class="ctx"><h3>${w.ticker} em ${w.tipo}<small>Todos os níveis. Clique num valor para consultar.</small></h3>
+    <table><caption class="sr">Limites de ${w.ticker} em ${w.tipo} por nível e natureza</caption>
+    <thead><tr><td></td>${nats.map((n, i) => `<th colspan="2" scope="colgroup" class="${i ? 'sep' : ''} ${oth(n)}"><span class="badge ${n}">${n}</span></th>`).join('')}</tr>
+    <tr><th scope="col" style="text-align:left">Nível</th>${nats.map((n, i) => `<th scope="col" class="${i ? 'sep' : ''} ${oth(n)}">L1</th><th scope="col" class="${oth(n)}">L2</th>`).join('')}</tr></thead>
+    <tbody>${NIVEIS.map(nv => `<tr><th scope="row">${nv}</th>${nats.map((n, i) => { const r = limite(w.mkt, w.ticker, w.tipo, n, nv); const cur = nv === w.nivel && n === w.nat ? 'cur' : ''; return `<td class="${cur} ${i ? 'sep' : ''} ${oth(n)}"><button class="num" data-act="pick" data-n="${n}" data-v="${nv}" style="font-weight:700;color:var(--gs-ink)" aria-label="${n} ${nv} L1 ${fmt.format(r.l1)}">${fmt.format(r.l1)}</button></td><td class="${cur} ${oth(n)}"><button class="num" data-act="pick" data-n="${n}" data-v="${nv}" aria-label="${n} ${nv} L2 ${fmt.format(r.l2)}">${fmt.format(r.l2)}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+function configView(w) {
+  const tickers = Object.keys(MERCADOS[w.mkt].ativos);
+  return `<form class="cfg" data-cfg><h3>Configurar widget</h3>
+    <div class="field"><span class="lbl">Título</span><input name="title" value="${w.title}" style="text-transform:none"></div>
+    <div class="field"><span class="lbl">Ativo padrão</span><select name="ticker">${tickers.map(t => `<option ${t === w.ticker ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
+    <div class="field"><span class="lbl">Nível padrão</span><select name="nivel">${NIVEIS.map(n => `<option ${n === w.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
+    <div class="cfg-actions"><button type="button" class="btn-text" data-act="cfg-cancel">Cancelar</button><button type="button" class="btn-outline" data-act="cfg-save">Salvar</button></div></form>`;
+}
+
+function remember(w) {
+  const rec = w.recentBy[w.mkt], cur = [w.ticker, w.tipo, w.nat, w.nivel];
+  const i = rec.findIndex(q => q.join() === cur.join()); if (i >= 0) rec.splice(i, 1);
+  rec.unshift(cur); rec.splice(4);
+}
+function asked(w, focusSel) { w.fresh = true; if (ativo(w)) remember(w); render(w); if (focusSel) w.slot.querySelector(focusSel)?.focus(); }
+
+function commitTicker(w, v) {
+  v = (v || '').trim().toUpperCase();
+  if (v.length < 3) { w.err = 'A busca por ativo deve conter no mínimo 3 caracteres.'; render(w); w.slot.querySelector('[data-ticker]')?.focus(); return; }
+  w.err = ''; w.ticker = v; w.query = MERCADOS[w.mkt].ativos[v] ? '' : v; asked(w, '[data-ticker]');
+}
+
+function onChange(w, e) {
+  const t = e.target;
+  if (t.matches('[data-ticker]')) return commitTicker(w, t.value);
+  if (t.dataset.f === 'mkt') { setMkt(w, t.value); return asked(w, '[data-f=mkt]'); }
+  if (t.dataset.f) { w[t.dataset.f] = t.value; asked(w, `[data-f=${t.dataset.f}]`); }
+}
+
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button').focus(); return; }
+  closeMenu(w);
+  if (act === 'rec') { const q = w.recentBy[w.mkt][+b.dataset.i]; [w.ticker, w.tipo, w.nat, w.nivel] = q; w.query = ''; asked(w, '[data-ticker]'); }
+  else if (act === 'pick') { w.nat = b.dataset.n; w.nivel = b.dataset.v; asked(w, `.ctx td.cur button`); }
+  else if (act === 'copy') { const r = limite(w.mkt, w.ticker, w.tipo, w.nat, w.nivel); const txt = `Limite de ${w.ticker} em ${w.tipo}, ${w.nat}, nível ${w.nivel}: L1 ${fmt.format(r.l1)} · L2 ${fmt.format(r.l2)} (atualizado em ${ATUALIZACAO})`; navigator.clipboard?.writeText(txt).catch(() => {}); w.copied = true; render(w); w.slot.querySelector('[data-act=copy]')?.focus(); }
+  else if (act === 'reset') { w.ticker = Object.keys(MERCADOS[w.mkt].ativos)[0]; w.query = ''; w.state = 'normal'; render(w); w.slot.querySelector('[data-ticker]')?.focus(); }
+  else if (act === 'refresh' || act === 'retry') load(w);
+  else if (act === 'clear-rec') { w.recentBy[w.mkt] = []; render(w); }
+  else if (act === 'open') window.open(PAGE_URL, '_blank', 'noopener');
+  else if (act === 'config') { w.configuring = true; render(w); w.slot.querySelector('[data-cfg] input')?.focus(); }
+  else if (act === 'cfg-cancel') { w.configuring = false; render(w); }
+  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value || w.title; w.ticker = f.ticker.value; w.nivel = f.nivel.value; w.query = ''; w.configuring = false; render(w); }
+}
+
+function mktSeg(w, dis, cls = '') { return `<div class="seg mkt ${cls}" role="group" aria-label="Mercado">${Object.entries(MERCADOS).map(([k, m]) => `<button type="button" data-act="mkt" data-v="${k}" aria-pressed="${w.mkt === k}" title="${m.label} (${fmt.format(m.total)} limites)" ${dis}>${m.label.replace('Mercado ', '')}</button>`).join('')}</div>`; }
+function mktMenu(w) { return Object.entries(MERCADOS).map(([k, m]) => `<button role="menuitemradio" class="mkt-item" aria-checked="${w.mkt === k}" data-act="mkt" data-v="${k}">${I.check} ${m.label}</button>`).join('') + '<hr>'; }
+function setMkt(w, v) { w.mkt = v; w.query = ''; if (!MERCADOS[v].ativos[w.ticker]) w.ticker = Object.keys(MERCADOS[v].ativos)[0]; if (w.open) w.open.clear(); }
+function short(n) { return n >= 10000000 ? cmp.format(n) : fmt.format(n); }
+function closeMenu(w) { const m = w.slot.querySelector('.menu'); if (m && m.classList.contains('open')) { m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); } }
+function load(w, then = 'normal') { w.state = 'loading'; render(w); setTimeout(() => { w.state = then; render(w); }, 900); }
+
+/* ───────────── Demonstração ───────────── */
+const colW = span => span * 100 + (span - 1) * 16;
+const main = document.getElementById('main');
+const span = document.getElementById('span'), out = document.getElementById('spanOut');
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; const band = colW(s) < 240 ? 'XS' : colW(s) < 420 ? 'S' : colW(s) < 760 ? 'M' : colW(s) < 1100 ? 'L' : 'XL'; out.textContent = `${s} colunas · ${colW(s)}px · faixa ${band}`; }
+span.addEventListener('input', setSpan); setSpan();
+createWidget(main);
+
+const panel = document.getElementById('panel');
+[[2, {}], [4, { ativoPadrao: 'VALE3', tipoPadrao: 'TERMO' }], [6, {}], [3, { ativoPadrao: '3TEN3', nivel: 'AG2' }], [9, {}], [12, { ativoPadrao: 'BBAS3', natureza: 'VENDIDO' }]].forEach(([s, props]) => {
+  const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+  const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
+  const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
+  panel.append(slot); createWidget(holder, props); slot.append(tag);
+});
+
+function segBind(id, fn) { const g = document.getElementById(id); g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.v); }); }
+segBind('stateSeg', v => instances.forEach(w => { w.configuring = false; w.err = ''; w.query = ''; if (!ativo(w)) w.ticker = Object.keys(MERCADOS[w.mkt].ativos)[0]; if (v === 'empty') { w.ticker = w.query = 'XPTO3'; v = 'normal'; } w.state = v; render(w); }));
+segBind('mktSeg', v => instances.forEach(w => { setMkt(w, v); render(w); }));
+</script>
+</body>
+</html>

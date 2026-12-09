@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limites de Posições · Proposta B · Ativos acompanhados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties
+  title:        string                                  = "Ativos acompanhados"
+  colSpan:      2..12                                   = 6
+  rows:         número de linhas de 80px                = 6 (mínimo 4; a lista rola dentro do corpo)
+  mercado:      "listado" | "balcao"                    = "listado"
+  ativos:       string[] (tickers acompanhados)         = ["PETR4","VALE3","ITUB4","BBDC4","WEGE3","3TEN3"]
+  tipo:         string (Tipo de Limite da visão)        = "OPÇÃO AÇÃO"   (a partir de 8 colunas os tipos viram colunas)
+  natureza:     "COMPRADO" | "VENDIDO"                  = "COMPRADO"
+  nivel:        "AG1".."MERCADO"                        = "AG1"
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 6;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: #cdeefa; color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 34ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter) + 22px); }
+.panel .slot { width: auto; height: auto; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.panel .slot { margin-top: 22px; }
+.panel { row-gap: calc(var(--gutter) + 22px); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.icon-btn:disabled { color: var(--gs-text-muted); cursor: default; background: transparent; }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 220px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+/* campos "filled" da app */
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); min-width: 0; }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input, .field select { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 30px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); appearance: none; border-radius: 3px 3px 0 0; text-overflow: ellipsis; }
+.field input { text-transform: uppercase; }
+.field input::placeholder { text-transform: none; font-weight: 400; color: #8a919b; }
+.field input:focus, .field select:focus { outline: none; }
+.field svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+.field-hint { font-size: 12px; line-height: 16px; color: var(--gs-danger); margin-top: 4px; }
+
+.nat { display: inline-flex; gap: 6px; }
+.nat button { height: 32px; padding: 0 12px; border-radius: var(--gs-radius-badge); border: 1px solid var(--gs-border); background: #fff; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease); }
+.nat button[data-n=COMPRADO] { color: var(--gs-success); }
+.nat button[data-n=VENDIDO] { color: var(--gs-danger); }
+.nat button[aria-pressed=true][data-n=COMPRADO] { background: var(--gs-success); border-color: var(--gs-success); color: #fff; }
+.nat button[aria-pressed=true][data-n=VENDIDO] { background: var(--gs-danger); border-color: var(--gs-danger); color: #fff; }
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--gs-radius-badge); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; line-height: 22px; white-space: nowrap; }
+.badge.COMPRADO { background: var(--gs-success); } .badge.VENDIDO { background: var(--gs-danger); }
+
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--gs-border); overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: none; border: 0; background: none; height: 36px; padding: 0 16px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); cursor: pointer; box-shadow: inset 0 -3px 0 transparent; transition: box-shadow var(--gs-dur-fast) var(--gs-ease); }
+.tabs button[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--gs-accent); }
+.tabs button:hover { color: var(--gs-navy); }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 6px 4px; }
+
+/* estados */
+.state-box { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 32ch; }
+.state-box small { font-size: 12px; line-height: 16px; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* ───────────── Proposta B: ativos acompanhados ───────────── */
+.v-xs, .v-s, .v-m, .v-l { display: none; }
+.vbar { position: sticky; top: 0; z-index: 2; background: #fff; padding-bottom: 12px; }
+.vsum { display: none; width: 100%; align-items: center; gap: 8px; border: 0; border-radius: 3px 3px 0 0; background: var(--gs-bg-subtle); box-shadow: inset 0 -1px 0 var(--gs-accent-soft); padding: 4px 8px 4px 10px; min-height: 44px; text-align: left; cursor: pointer; }
+.vsum > span { display: grid; min-width: 0; flex: 1; }
+.vsum small { font-size: 11px; line-height: 14px; color: var(--gs-text); }
+.vsum b { font-size: 12px; line-height: 16px; letter-spacing: .6px; color: var(--gs-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vsum svg { flex: none; transition: transform var(--gs-dur-fast) var(--gs-ease); }
+.vbar.open .vsum svg { transform: rotate(180deg); }
+.vctrls { display: flex; gap: 8px; align-items: center; }
+.vctrls .field { flex: 1 1 0; }
+.vctrls .f-nivel { flex: 0 1 150px; }
+.add-row { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
+.add-row .field { flex: 1; }
+.add-hint { font-size: 12px; line-height: 16px; color: var(--gs-danger); margin: -6px 0 10px; }
+
+.wl { list-style: none; margin: 0; padding: 0; }
+.wl-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); padding-bottom: 6px; border-bottom: 1px solid var(--gs-border); }
+.wl li { border-bottom: 1px solid var(--gs-border); }
+.wl li:last-child { border-bottom: 0; }
+.wl-row { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 9px 0; text-align: left; cursor: pointer; min-height: 44px; }
+.wl-row:hover .tk { color: var(--gs-primary); }
+.tk { font-size: 14px; font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; }
+.wl-row .who { display: grid; min-width: 0; flex: 1; }
+.wl-row .who small { font-size: 11px; line-height: 14px; }
+.wl-row .vals { display: grid; text-align: right; }
+.wl-row .vals b { font-size: 14px; line-height: 20px; color: var(--gs-ink); }
+.wl-row .vals small { font-size: 11px; line-height: 14px; }
+.wl-row > svg { flex: none; color: var(--gs-text); transition: transform var(--gs-dur-fast) var(--gs-ease); }
+.wl-row[aria-expanded=true] > svg { transform: rotate(180deg); }
+.na { color: #9aa1ab; font-weight: 400 !important; }
+
+.levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--gs-border); border: 1px solid var(--gs-border); border-radius: 4px; overflow: hidden; margin: 0 0 12px; }
+.levels div { background: var(--gs-bg-subtle); padding: 6px 8px; display: grid; min-width: 0; }
+.levels span { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 1px; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.levels b { font-size: 13px; line-height: 18px; color: var(--gs-ink); white-space: nowrap; }
+.levels small { font-size: 11px; line-height: 14px; white-space: nowrap; }
+.levels div.cur { background: #e6f6fc; box-shadow: inset 0 -2px 0 var(--gs-accent); }
+
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); text-align: right; padding: 0 8px 6px; border-bottom: 1px solid var(--gs-border); white-space: nowrap; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; padding-left: 0; }
+.tbl td { padding: 0 8px; height: 46px; border-bottom: 1px solid var(--gs-border); font-size: 14px; text-align: right; white-space: nowrap; }
+.tbl td.l1 { font-weight: 700; color: var(--gs-ink); }
+.tbl td.act { width: 72px; padding-right: 0; }
+.tbl tr.detail td { height: auto; padding: 10px 0 0; text-align: left; }
+.tbl tbody tr:nth-child(even of :not(.detail)) td { background: var(--gs-bg-subtle); }
+.tbl tbody tr:not(.detail):hover td { background: #eef3f9; }
+.tbl td:first-child, .tbl th:first-child { padding-left: 8px !important; }
+.vctrls .mkt { margin-left: auto; flex: none; }
+.fit-more { margin-top: 6px; }
+.tbl .cell { display: grid; line-height: 18px; }
+.tbl .cell b { color: var(--gs-ink); }
+.tbl .cell small { font-size: 11px; line-height: 14px; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.row-acts { display: inline-flex; gap: 2px; }
+.row-acts .icon-btn { width: 32px; height: 32px; }
+.row-acts .rm { opacity: 0; transition: opacity var(--gs-dur-fast) var(--gs-ease); }
+tr:hover .rm, .rm:focus-visible { opacity: 1; }
+
+@keyframes flash { from { background: #d4f0fa; } to { background: transparent; } }
+.flash .fl { animation: flash 900ms var(--gs-ease); border-radius: 2px; }
+
+@container wg (width < 240px) {
+  .v-xs { display: block; }
+  .wg-head { padding-left: 12px; gap: 8px; }
+  .wg-icon { width: 28px; height: 28px; }
+  .wg-sub, .foot-meta, .h-add { display: none; }
+  .wg-body { padding: 0 12px 12px; }
+  .wg-foot { padding: 0 12px; }
+}
+@container wg (width < 420px) {
+  .levels { grid-template-columns: 1fr; }
+  .levels div { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; }
+  .levels span { flex: 1; }
+  .vbar.open .vctrls .mkt { margin-left: 0; justify-self: start; }
+  .vsum { display: flex; }
+  .vctrls { display: none; }
+  .vbar.open .vctrls { display: grid; gap: 8px; padding-top: 8px; }
+  .vbar.open .nat { justify-content: stretch; } .vbar.open .nat button { flex: 1; }
+}
+@container wg (240px <= width < 420px) { .v-s { display: block; } .foot-meta { display: none; } }
+@container wg (420px <= width < 760px) { .v-m { display: block; } }
+@container wg (width >= 760px) { .v-l { display: block; } .vctrls .f-vtipo { display: none; } .vctrls { justify-content: flex-start; } .vctrls .f-nivel { flex: 0 0 180px; } }
+@container wg (width < 1100px) { .xl-only { display: none; } }
+@container wg (420px <= width < 560px) { .tbl .ff { display: none; } }
+@container wg (420px <= width < 760px) { .vctrls { flex-wrap: wrap; } .vctrls .f-vtipo, .vctrls .f-nivel { flex: 1 1 calc(50% - 4px); } .vctrls .nat { order: 3; } .vctrls .mkt { order: 4; } }
+.meta-l { display: none; }
+@container wg (width >= 760px) { .meta-l { display: inline; } .meta-m { display: none; } }
+@media (hover: none) { .row-acts .rm { opacity: 1; } }
+
+/* config (design properties) */
+.cfg { display: grid; gap: 10px; padding-top: 4px; }
+.cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
+.cfg-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3h3M4 3v20M4 23h3M22 3h-3M22 3v20M22 23h-3" stroke="#fff" stroke-width="2" fill="none"/><text x="13" y="17.5" text-anchor="middle" fill="#fff" font-family="Mulish" font-weight="700" font-size="12">B</text></svg><b>Área do Gestor</b><span>Protótipo de widget</span></header>
+
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › Limites de Posições › Proposta B</div>
+  <h1>Proposta B · Ativos acompanhados</h1>
+  <p>O operador mantém, em cada mercado, uma lista dos ativos que negocia e vê o L1 e o L2 de todos de uma vez, numa única visão (tipo, natureza e nível). Ao trocar a visão, todas as linhas são recalculadas juntas. Cada linha abre o detalhe por nível, e a partir de 8 colunas os tipos de limite viram colunas.</p>
+</section>
+
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="2" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg">
+      <button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button>
+    </div></div>
+  <div class="ctl"><span class="ctl-lbl">Mercado padrão (propriedade)</span>
+    <div class="seg" id="mktSeg"><button type="button" data-v="listado" aria-pressed="true">Listado</button><button type="button" data-v="balcao" aria-pressed="false">Balcão</button></div></div>
+  <p class="demo-note">Dados fictícios, no formato real da página. O widget se adapta à largura do próprio card, não da tela.</p>
+</div>
+
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>2 + 4 + 6 colunas, 3 + 9 colunas e 12 colunas, todos com 6 linhas de altura (480px), a altura padrão deste widget.</p>
+  <div class="panel" id="panel"></div>
+</section>
+
+<script>
+/* ───────────── Dados fictícios (mesmo formato da página) ───────────── */
+const NIVEIS = ['AG1', 'AG2', 'AG3', 'INTERMEDIAÇÃO', 'MERCADO'];
+const NIVEL_DESC = { AG1: 'Nível 1', AG2: 'Nível 2', AG3: 'Nível 3', 'INTERMEDIAÇÃO': 'Intermediário', MERCADO: 'Todo o mercado' };
+const MERCADOS = {
+  listado: { label: 'Mercado Listado', total: 15758, ativos: {
+    PETR4: { ff: 4436172000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB', 'FUTURO'] },
+    VALE3: { ff: 4241530000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB', 'FUTURO'] },
+    ITUB4: { ff: 4732018000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    BBDC4: { ff: 5226790000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    BBAS3: { ff: 2849940000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    WEGE3: { ff: 1479260000, tipos: ['OPÇÃO AÇÃO', 'TERMO', 'BTB'] },
+    '3TEN3': { ff: 52400000, tipos: ['TERMO', 'BTB'] },
+    '2ABU3': { ff: 18900000, tipos: ['TERMO', 'BTB'] },
+  } },
+  balcao: { label: 'Mercado Balcão', total: 31432, ativos: {
+    AAPL34: { ff: 1530000000, tipos: ['OPFLEX CALL', 'OPFLEX PUT'] },
+    MSFT34: { ff: 1210000000, tipos: ['OPFLEX CALL', 'OPFLEX PUT'] },
+    PETR4: { ff: 4436172000, tipos: ['OPFLEX CALL', 'OPFLEX PUT', 'SWAP'] },
+    VALE3: { ff: 4241530000, tipos: ['OPFLEX CALL', 'OPFLEX PUT', 'SWAP'] },
+  } },
+};
+const PCT = [0.0025, 0.005, 0.01, 0.025, 0.05];
+const TIPO_F = { 'OPÇÃO AÇÃO': 1, TERMO: .6, BTB: .8, FUTURO: .9, 'OPFLEX CALL': .4, 'OPFLEX PUT': .4, SWAP: .3, NDF: .3 };
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
+function nice(n) { if (n < 1000) return Math.round(n / 100) * 100 || 100; const p = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }
+function limite(mkt, tk, tipo, nat, nivel) {
+  const a = MERCADOS[mkt].ativos[tk]; if (!a || !a.tipos.includes(tipo)) return null;
+  const i = NIVEIS.indexOf(nivel), k = tk + tipo + nat + nivel;
+  const l1 = nice(a.ff * PCT[i] * TIPO_F[tipo] * (nat === 'VENDIDO' ? .85 : 1) * (.8 + .4 * hash(k)));
+  const l2 = nice(l1 * (1.4 + 1.1 * hash(k + '2')));
+  return { l1, l2 };
+}
+const fmt = new Intl.NumberFormat('pt-BR');
+const cmp = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+const ATUALIZACAO = '09/12/2026 às 00:00';
+
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const I = {
+  ladder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20h4v-4h4v-4h4V8h4V4"/><path d="M4 20V4"/></svg>',
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+  arrow: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  left: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  refresh: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>',
+  download: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+  gear: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  ext: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  empty: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+  error: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/></svg>',
+};
+
+Object.assign(I, {
+  mark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4Z"/></svg>',
+  plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+  markEmpty: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4Z"/><path d="M12 8v5M9.5 10.5h5"/></svg>',
+});
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/limites-posicoes';
+const WATCH0 = { listado: ['PETR4', 'VALE3', 'ITUB4', 'BBDC4', 'WEGE3', '3TEN3'], balcao: ['AAPL34', 'MSFT34', 'PETR4', 'VALE3'] };
+const tiposDe = mkt => [...new Set(Object.values(MERCADOS[mkt].ativos).flatMap(a => a.tipos))];
+let uid = 0;
+const instances = [];
+
+function createWidget(slot, props = {}) {
+  const w = { id: 'wb' + (++uid), slot, state: 'normal', mkt: props.mercado || 'listado', title: props.title || 'Ativos acompanhados',
+    watchBy: { listado: [...(props.ativos || WATCH0.listado)], balcao: [...WATCH0.balcao] }, tipo: props.tipo || 'OPÇÃO AÇÃO', nat: props.natureza || 'COMPRADO', nivel: props.nivel || 'AG1',
+    open: new Set(), showAll: false, adding: false, addErr: '', viewOpen: false, configuring: false, flash: false };
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('change', e => onChange(w, e));
+  slot.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeMenu(w); if (w.adding) { w.adding = false; render(w); w.slot.querySelector('[data-act=add]')?.focus(); } }
+    if (e.key === 'Enter' && e.target.matches('[data-add]')) { e.preventDefault(); addTicker(w, e.target.value); }
+  });
+  document.addEventListener('click', e => { if (!slot.contains(e.target)) closeMenu(w); });
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+const watch = w => w.watchBy[w.mkt];
+function ensureView(w) { const t = tiposDe(w.mkt); if (!t.includes(w.tipo)) w.tipo = t[0]; }
+
+function render(w) {
+  ensureView(w);
+  const M = MERCADOS[w.mkt], busy = w.state === 'loading', n = watch(w).length;
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${I.mark}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t" title="${w.title}">${w.title} <span style="font-weight:400;color:var(--gs-text)" class="num">(${n})</span></h2>
+        <div class="wg-sub">${M.label} · Atualizado em ${ATUALIZACAO}</div></div>
+      <button class="icon-btn h-add" data-act="add" aria-label="Adicionar ativo à lista" title="Adicionar ativo" ${busy || w.state === 'error' ? 'disabled' : ''}>${I.plus}</button>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${w.title}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">
+      ${mktMenu(w)}
+      <button role="menuitem" data-act="add">${I.plus} Adicionar ativo</button>
+      <button role="menuitem" data-act="refresh">${I.refresh} Atualizar</button>
+      <button role="menuitem" data-act="export">${I.download} Exportar lista (CSV)</button>
+      <button role="menuitem" data-act="config">${I.gear} Configurar widget</button>
+      <hr><button role="menuitem" data-act="open">${I.ext} Abrir página completa</button>
+    </div>
+    <div class="wg-body">${w.configuring ? configView(w) : bodyView(w, busy)}</div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta"><span class="meta-m">Visão: ${w.tipo} · ${w.nat} · ${w.nivel}</span><span class="meta-l">Visão: ${w.nat} · ${w.nivel} · todos os tipos</span></span>
+    </footer>
+  </section>`;
+  w.flash = false;
+  fit(w);
+}
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  body.querySelectorAll('[data-fit] > [hidden]').forEach(e => { e.hidden = false; });
+  if (w.showAll) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
+  body.querySelectorAll('[data-fit]').forEach(list => {
+    if (!list.getClientRects().length) return;
+    const items = [...list.children]; if (!items.length || items[items.length - 1].getBoundingClientRect().bottom <= limit) return;
+    const room = list.dataset.fit === 'more' ? 36 : 0; let n = 0;
+    items.forEach(it => { if (it.getBoundingClientRect().bottom > limit - room) { it.hidden = true; if (!it.classList.contains('detail')) n++; } });
+    if (room && n) (list.closest('table') || list).insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all">Mostrar mais ${n} ${n > 1 ? 'ativos' : 'ativo'}</button>`);
+  });
+}
+
+function natColor(n) { return n === 'COMPRADO' ? 'var(--gs-success)' : 'var(--gs-danger)'; }
+
+function viewBar(w, dis) {
+  return `<div class="vbar ${w.viewOpen ? 'open' : ''}">
+    <button class="vsum" data-act="view" aria-expanded="${w.viewOpen}" aria-controls="${w.id}-vc" ${dis}>
+      <span><small>Visão</small><b>${w.tipo} · <span style="color:${natColor(w.nat)}">${w.nat}</span> · ${w.nivel}</b></span>${I.chev}</button>
+    <div class="vctrls" id="${w.id}-vc" role="group" aria-label="Visão dos limites">
+      <div class="field f-vtipo"><span class="lbl">Tipo de Limite</span><select data-f="tipo" aria-label="Tipo de Limite" ${dis}>${tiposDe(w.mkt).map(t => `<option ${t === w.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
+      <div class="nat" role="group" aria-label="Natureza">${['COMPRADO', 'VENDIDO'].map(n => `<button type="button" data-n="${n}" data-act="nat" aria-pressed="${w.nat === n}" ${dis}>${n}</button>`).join('')}</div>
+      <div class="field f-nivel"><span class="lbl">Nível de Agregação</span><select data-f="nivel" aria-label="Nível de Agregação" ${dis}>${NIVEIS.map(n => `<option ${n === w.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
+      ${mktSeg(w, w.state === 'loading' ? 'disabled' : '')}
+    </div></div>`;
+}
+
+function addRow(w) {
+  const avail = Object.keys(MERCADOS[w.mkt].ativos).filter(t => !watch(w).includes(t));
+  return `<div class="add-row"><div class="field"><span class="lbl">Adicionar ativo (ticker)</span>
+    <input data-add list="${w.id}-dl" placeholder="Ex.: BBAS3" aria-label="Adicionar ativo (ticker)" autocomplete="off" spellcheck="false" style="text-transform:uppercase">${I.search}
+    <datalist id="${w.id}-dl">${avail.map(t => `<option value="${t}">`).join('')}</datalist></div>
+    <button class="btn-text" data-act="add-cancel">Cancelar</button></div>${w.addErr ? `<div class="add-hint" role="alert">${w.addErr}</div>` : ''}`;
+}
+
+function bodyView(w, busy) {
+  const dis = busy || w.state === 'error' ? 'disabled' : '';
+  let data;
+  if (busy) data = `<div aria-hidden="true" style="display:grid;gap:18px;padding-top:6px">${[0,1,2,3,4,5].map(() => `<div style="display:grid;grid-template-columns:70px 1fr 64px;gap:16px"><div class="sk" style="height:14px"></div><div></div><div class="sk" style="height:14px"></div></div>`).join('')}</div><span class="sr" role="status">Carregando limites…</span>`;
+  else if (w.state === 'error') data = `<div class="state-box">${I.error}<p>Não foi possível carregar os limites.</p><small>Verifique a conexão e tente de novo.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else if (w.state === 'empty' || !watch(w).length) data = `<div class="state-box">${I.markEmpty}<p>Nenhum ativo acompanhado.</p><small>Adicione os tickers que você negocia para ver os limites deles aqui.</small><button class="btn-outline" data-act="add">${I.plus} Adicionar ativo</button></div>`;
+  else data = dataViews(w);
+  return (watch(w).length || w.adding ? viewBar(w, dis) : '') + (w.adding ? addRow(w) : '') + data;
+}
+
+function dataViews(w) {
+  const rows = watch(w).map(tk => ({ tk, a: MERCADOS[w.mkt].ativos[tk], r: limite(w.mkt, tk, w.tipo, w.nat, w.nivel) }));
+  const na = `<span class="na" title="${w.tipo} não se aplica a este ativo">—</span>`;
+  const fl = w.flash ? 'flash' : '';
+  const levels = tk => `<div class="levels" aria-label="Limites ${w.nat} de ${tk} em ${w.tipo} por nível">${NIVEIS.map(n => { const r = limite(w.mkt, tk, w.tipo, w.nat, n); return `<div class="${n === w.nivel ? 'cur' : ''}"><span>${n}</span>${r ? `<b class="num" title="${fmt.format(r.l1)}">${short(r.l1)}</b><small class="num">${short(r.l2)}</small>` : '<b class="na">—</b>'}</div>`; }).join('')}</div>`;
+
+  const xs = `<div class="v-xs ${fl}"><div class="wl-head"><span>Ativo</span><span>L1 / L2</span></div><ul class="wl" data-fit="more">${rows.map(x => `<li><div class="wl-row" style="cursor:default"><span class="tk">${x.tk}</span><span class="vals" style="margin-left:auto">${x.r ? `<b class="num fl" title="${fmt.format(x.r.l1)}">${cmp.format(x.r.l1)}</b><small class="num fl" title="${fmt.format(x.r.l2)}">L2 ${cmp.format(x.r.l2)}</small>` : na}</span></div></li>`).join('')}</ul></div>`;
+
+  const s = `<div class="v-s ${fl}"><div class="wl-head"><span>Ativo</span><span>L1 / L2</span></div><ul class="wl" data-fit="more">${rows.map(x => `<li>
+    <button class="wl-row" data-act="toggle" data-tk="${x.tk}" aria-expanded="${w.open.has(x.tk)}">
+      <span class="who"><span class="tk">${x.tk}</span><small class="num">Free Float ${cmp.format(x.a.ff)}</small></span>
+      <span class="vals">${x.r ? `<b class="num fl" title="${fmt.format(x.r.l1)}">${short(x.r.l1)}</b><small class="num fl" title="${fmt.format(x.r.l2)}">L2 ${short(x.r.l2)}</small>` : na}</span>${I.chev}</button>
+    ${w.open.has(x.tk) ? levels(x.tk) : ''}</li>`).join('')}</ul></div>`;
+
+  const m = `<div class="v-m ${fl}"><table class="tbl"><caption class="sr">Limites ${w.nat} em ${w.tipo}, nível ${w.nivel}, dos ativos acompanhados</caption>
+    <thead><tr><th scope="col">Ativo</th><th scope="col" class="ff">Free Float</th><th scope="col">Limite L1</th><th scope="col">Limite L2</th><th scope="col" class="act"><span class="sr">Ações</span></th></tr></thead>
+    <tbody data-fit="more">${rows.map(x => `<tr><td><span class="tk">${x.tk}</span></td><td class="ff num" title="${fmt.format(x.a.ff)}">${cmp.format(x.a.ff)}</td>
+      <td class="l1 num">${x.r ? `<span class="fl">${fmt.format(x.r.l1)}</span>` : na}</td><td class="num">${x.r ? `<span class="fl">${fmt.format(x.r.l2)}</span>` : na}</td>
+      <td class="act"><span class="row-acts"><button class="icon-btn rm" data-act="rm" data-tk="${x.tk}" aria-label="Deixar de acompanhar ${x.tk}" title="Remover">${I.x}</button><button class="icon-btn" data-act="toggle" data-tk="${x.tk}" aria-expanded="${w.open.has(x.tk)}" aria-label="Ver ${x.tk} por nível de agregação">${I.chev}</button></span></td></tr>
+      ${w.open.has(x.tk) ? `<tr class="detail"><td colspan="5">${levels(x.tk)}</td></tr>` : ''}`).join('')}</tbody></table></div>`;
+
+  const tipos = tiposDe(w.mkt);
+  const l = `<div class="v-l ${fl}"><table class="tbl"><caption class="sr">Limites ${w.nat}, nível ${w.nivel}, por tipo de limite, dos ativos acompanhados</caption>
+    <thead><tr><th scope="col">Ativo</th><th scope="col" class="xl-only">Free Float</th>${tipos.map(t => `<th scope="col">${t}<br><span style="font-weight:400;letter-spacing:.5px;text-transform:none">L1 · L2</span></th>`).join('')}<th class="act" style="width:40px"><span class="sr">Ações</span></th></tr></thead>
+    <tbody data-fit="more">${rows.map(x => `<tr><td><span class="tk">${x.tk}</span></td><td class="xl-only num" title="${fmt.format(x.a.ff)}">${fmt.format(x.a.ff)}</td>${tipos.map(t => { const r = limite(w.mkt, x.tk, t, w.nat, w.nivel); return `<td>${r ? `<span class="cell num"><b class="fl">${fmt.format(r.l1)}</b><small class="fl">${fmt.format(r.l2)}</small></span>` : na}</td>`; }).join('')}
+      <td class="act" style="width:40px"><span class="row-acts"><button class="icon-btn rm" data-act="rm" data-tk="${x.tk}" aria-label="Deixar de acompanhar ${x.tk}" title="Remover">${I.x}</button></span></td></tr>`).join('')}</tbody></table></div>`;
+  return xs + s + m + l;
+}
+
+function configView(w) {
+  return `<form class="cfg" data-cfg><h3>Configurar widget</h3>
+    <div class="field"><span class="lbl">Título</span><input name="title" value="${w.title}"></div>
+    <div class="field"><span class="lbl">Ativos acompanhados (separados por vírgula)</span><input name="ativos" value="${watch(w).join(', ')}" style="text-transform:uppercase"></div>
+    <div class="field"><span class="lbl">Tipo de Limite padrão</span><select name="tipo">${tiposDe(w.mkt).map(t => `<option ${t === w.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>${I.chev}</div>
+    <div class="field"><span class="lbl">Nível padrão</span><select name="nivel">${NIVEIS.map(n => `<option ${n === w.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select>${I.chev}</div>
+    <div class="cfg-actions"><button type="button" class="btn-text" data-act="cfg-cancel">Cancelar</button><button type="button" class="btn-outline" data-act="cfg-save">Salvar</button></div></form>`;
+}
+
+function addTicker(w, v) {
+  v = (v || '').trim().toUpperCase();
+  if (v.length < 3) { w.addErr = 'Digite 3 ou mais caracteres.'; }
+  else if (watch(w).includes(v)) { w.addErr = `${v} já está na lista.`; }
+  else if (!MERCADOS[w.mkt].ativos[v]) { w.addErr = `Nenhum limite encontrado para ${v} no ${MERCADOS[w.mkt].label}.`; }
+  else { watch(w).unshift(v); w.adding = false; w.addErr = ''; w.state = 'normal'; render(w); w.slot.querySelector('[data-act=add]')?.focus(); return; }
+  render(w); w.slot.querySelector('[data-add]')?.focus();
+}
+
+function reprice(w, focusSel) { w.flash = true; render(w); if (focusSel) w.slot.querySelector(focusSel)?.focus(); }
+
+function onChange(w, e) {
+  const t = e.target;
+  if (t.dataset.f === 'tipo') { w.tipo = t.value; reprice(w, '[data-f=tipo]'); }
+  else if (t.dataset.f === 'nivel') { w.nivel = t.value; reprice(w, '[data-f=nivel]'); }
+}
+
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button').focus(); return; }
+  closeMenu(w);
+  if (act === 'nat') { w.nat = b.dataset.n; reprice(w, `[data-n=${w.nat}]`); }
+  else if (act === 'mkt') { setMkt(w, b.dataset.v); w.showAll = false; reprice(w, `.vctrls .mkt [data-v=${w.mkt}]`); }
+  else if (act === 'all') { w.showAll = true; render(w); }
+  else if (act === 'view') { w.viewOpen = !w.viewOpen; render(w); w.slot.querySelector('[data-act=view]')?.focus(); }
+  else if (act === 'toggle') { const tk = b.dataset.tk; w.open.has(tk) ? w.open.delete(tk) : w.open.add(tk); render(w); w.slot.querySelector(`[data-act=toggle][data-tk="${tk}"]:not([hidden])`)?.focus(); }
+  else if (act === 'rm') { const list = watch(w); list.splice(list.indexOf(b.dataset.tk), 1); w.open.delete(b.dataset.tk); render(w); }
+  else if (act === 'add') { w.adding = true; w.addErr = ''; if (w.state === 'empty') w.state = 'normal'; render(w); w.slot.querySelector('[data-add]')?.focus(); }
+  else if (act === 'add-cancel') { w.adding = false; w.addErr = ''; render(w); }
+  else if (act === 'refresh' || act === 'retry') load(w);
+  else if (act === 'open') window.open(PAGE_URL, '_blank', 'noopener');
+  else if (act === 'export') exportCsv(w);
+  else if (act === 'config') { w.configuring = true; render(w); w.slot.querySelector('[data-cfg] input')?.focus(); }
+  else if (act === 'cfg-cancel') { w.configuring = false; render(w); }
+  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value || w.title; w.watchBy[w.mkt] = f.ativos.value.split(',').map(s => s.trim().toUpperCase()).filter(t => MERCADOS[w.mkt].ativos[t]); w.tipo = f.tipo.value; w.nivel = f.nivel.value; w.configuring = false; render(w); }
+}
+
+function exportCsv(w) {
+  const rows = [['Ativo', 'Tipo de Limite', 'Natureza', 'Nível de Agregação', 'Limite L1', 'Limite L2', 'Free Float']];
+  for (const tk of watch(w)) { const r = limite(w.mkt, tk, w.tipo, w.nat, w.nivel); if (r) rows.push([tk, w.tipo, w.nat, w.nivel, r.l1, r.l2, MERCADOS[w.mkt].ativos[tk].ff]); }
+  const blob = new Blob([rows.map(r => r.join(';')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'limites-ativos-acompanhados.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function mktSeg(w, dis, cls = '') { return `<div class="seg mkt ${cls}" role="group" aria-label="Mercado">${Object.entries(MERCADOS).map(([k, m]) => `<button type="button" data-act="mkt" data-v="${k}" aria-pressed="${w.mkt === k}" title="${m.label} (${fmt.format(m.total)} limites)" ${dis}>${m.label.replace('Mercado ', '')}</button>`).join('')}</div>`; }
+function mktMenu(w) { return Object.entries(MERCADOS).map(([k, m]) => `<button role="menuitemradio" class="mkt-item" aria-checked="${w.mkt === k}" data-act="mkt" data-v="${k}">${I.check} ${m.label}</button>`).join('') + '<hr>'; }
+function setMkt(w, v) { w.mkt = v; w.query = ''; if (!MERCADOS[v].ativos[w.ticker]) w.ticker = Object.keys(MERCADOS[v].ativos)[0]; if (w.open) w.open.clear(); }
+function short(n) { return n >= 10000000 ? cmp.format(n) : fmt.format(n); }
+function closeMenu(w) { const m = w.slot.querySelector('.menu'); if (m && m.classList.contains('open')) { m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); } }
+function load(w, then = 'normal') { w.state = 'loading'; render(w); setTimeout(() => { w.state = then; render(w); }, 900); }
+
+/* ───────────── Demonstração ───────────── */
+const colW = span => span * 100 + (span - 1) * 16;
+const main = document.getElementById('main');
+const span = document.getElementById('span'), out = document.getElementById('spanOut');
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; const band = colW(s) < 240 ? 'XS' : colW(s) < 420 ? 'S' : colW(s) < 760 ? 'M' : colW(s) < 1100 ? 'L' : 'XL'; out.textContent = `${s} colunas · ${colW(s)}px · faixa ${band}`; }
+span.addEventListener('input', setSpan); setSpan();
+createWidget(main);
+
+const panel = document.getElementById('panel');
+[[2, {}], [4, { nivel: 'AG2' }], [6, {}], [3, { natureza: 'VENDIDO' }], [9, {}], [12, { nivel: 'AG3' }]].forEach(([s, props]) => {
+  const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+  const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
+  const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
+  panel.append(slot); createWidget(holder, props); slot.append(tag);
+});
+instances[0].open.add('PETR4'); render(instances[0]);
+
+function segBind(id, fn) { const g = document.getElementById(id); g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.v); }); }
+segBind('stateSeg', v => instances.forEach(w => { w.configuring = false; w.adding = false; w.open.clear(); if (v === 'empty') { w.watchBy[w.mkt] = []; v = 'normal'; } else if (!watch(w).length) w.watchBy[w.mkt] = [...WATCH0[w.mkt]]; w.state = v; render(w); }));
+segBind('mktSeg', v => instances.forEach(w => { setMkt(w, v); render(w); }));
+</script>
+</body>
+</html>
