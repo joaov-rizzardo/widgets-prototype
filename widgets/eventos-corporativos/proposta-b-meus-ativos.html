@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eventos Corporativos · Proposta B · Meus ativos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties
+  title:        string                     = "Eventos dos meus ativos"
+  minCols:      4   (448px; o software não deixa reduzir abaixo disso)
+  minRows:      6   (464px; linhas de 80px; o que não cabe vira "Mostrar mais")
+  colSpan:      4..12                      = 5
+  ativos:       string[] (tickers)         = ["PETR4","ITUB4","VALE3","BBAS3","TAEE11","HGLG11","WEGE3","ABEV3","B3SA3"]
+  periodo:      7|30|0 (dias; 0 = todo)    = 30
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 6;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: #cdeefa; color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 36ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); row-gap: calc(var(--gutter) + 22px); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter) + 22px); }
+.panel .slot { width: auto; height: auto; margin-top: 22px; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.slot, .holder { min-width: 0; }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-count { font-weight: 400; color: var(--gs-text); }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.icon-btn:disabled { color: var(--gs-text-muted); cursor: default; background: transparent; }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.wg-body::-webkit-scrollbar { width: 8px; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; min-height: 32px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 220px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+/* campos "filled" da app */
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); min-width: 0; }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input, .field select { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 30px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); appearance: none; border-radius: 3px 3px 0 0; text-overflow: ellipsis; cursor: pointer; }
+.field input { cursor: text; }
+.field input::placeholder { font-weight: 400; color: #8a919b; }
+.field input:focus, .field select:focus { outline: none; }
+.field svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--gs-radius-badge); border: 1px solid var(--gs-border); background: #fff; color: var(--gs-text-strong); font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: background var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease), border-color var(--gs-dur-fast) var(--gs-ease); }
+.chip .n { font-weight: 400; letter-spacing: 0; font-size: 12px; color: var(--gs-text); font-variant-numeric: tabular-nums; }
+.chip:hover { border-color: var(--gs-accent-soft); }
+.chip[aria-pressed=true] { background: var(--gs-navy); border-color: var(--gs-navy); color: #fff; }
+.chip[aria-pressed=true] .n { color: var(--gs-on-dark-muted); }
+.chip:disabled { color: var(--gs-text-muted); cursor: default; border-color: var(--gs-border); }
+.chip:disabled .n { color: var(--gs-text-muted); }
+
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--gs-radius-badge); font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; line-height: 20px; white-space: nowrap; color: #fff; background: var(--gs-navy); vertical-align: 1px; }
+.badge.soft { background: #e6f6fc; color: var(--gs-navy); }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 0 4px; min-height: 32px; white-space: nowrap; }
+.btn-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn-text:disabled, .btn-outline:disabled { color: var(--gs-text-muted); border-color: var(--gs-border); cursor: default; background: #fff; text-decoration: none; }
+
+.tk { font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; white-space: nowrap; }
+.sec { display: block; font-size: 12px; line-height: 16px; color: var(--gs-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-type { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--gs-text-strong); white-space: nowrap; }
+.val { font-weight: 700; color: var(--gs-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.val small { font-size: 11px; font-weight: 400; color: var(--gs-text); }
+
+/* estados */
+.state-box { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 34ch; }
+.state-box small { font-size: 12px; line-height: 16px; max-width: 36ch; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.stale { display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 4px 8px 4px 16px; background: #fff4ee; font-size: 12px; line-height: 16px; color: var(--gs-text-strong); }
+.stale svg { flex: none; color: var(--gs-danger); }
+.stale .btn-text { margin-left: auto; flex: none; }
+.fit-more { margin-top: 4px; }
+
+.cfg { display: grid; gap: 10px; padding-top: 4px; }
+.cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
+.cfg-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+.add { position: relative; z-index: 3; }
+.add .field input { padding-right: 34px; }
+.sugg { margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--gs-border); border-top: 0; max-height: 240px; overflow: auto; background: #fff; box-shadow: 0 6px 16px rgba(0,44,99,.14); position: absolute; left: 0; right: 0; }
+.sugg button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px 10px; border: 0; background: none; text-align: left; cursor: pointer; }
+.sugg button > span:first-child { min-width: 0; }
+.sugg button > .sec { flex: none; }
+.sugg button:hover, .sugg button:focus-visible { background: var(--gs-bg-subtle); outline-offset: -2px; }
+.sugg button:disabled { cursor: default; opacity: .55; }
+.sugg .none { padding: 10px; font-size: 13px; }
+.add + .chips { margin: 8px 0; }
+.ats { list-style: none; margin: 0 -8px; padding: 0; display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr) max-content 30px 36px; }
+.at { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; border-bottom: 1px solid var(--gs-border); }
+.at[hidden] { display: none; }
+.at:nth-child(even) { background: var(--gs-bg-subtle); }
+.at:last-child { border-bottom: 0; }
+.at-main { grid-column: 1 / 5; display: grid; grid-template-columns: subgrid; column-gap: 12px; align-items: center; min-height: 52px; padding: 7px 0 7px 8px; border: 0; background: none; text-align: left; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.at-main[aria-disabled] { cursor: default; }
+.at-main:not([aria-disabled]):hover { background: #eef3f9; }
+.at-main:focus-visible { outline-offset: -2px; }
+.at-who, .at-what { min-width: 0; }
+.at .tk { display: block; line-height: 20px; }
+.at-l1 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; line-height: 20px; }
+.at-what .sec { white-space: normal; }
+.at-what.none { font-size: 13px; color: var(--gs-text); }
+.at .val { font-size: 14px; text-align: right; }
+.val.dash { color: var(--gs-text); font-weight: 400; }
+.at-more { display: flex; align-items: center; justify-content: flex-end; gap: 0; color: var(--gs-text-strong); }
+.more-n { font-size: 11px; font-weight: 700; color: var(--gs-primary); font-variant-numeric: tabular-nums; }
+.at-more svg { transition: transform var(--gs-dur) var(--gs-ease); }
+.at.open .at-more svg { transform: rotate(180deg); }
+.rm { justify-self: center; opacity: .5; }
+.at:hover .rm, .rm:focus-visible { opacity: 1; }
+.ats { column-gap: 0; }
+.hist { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; list-style: none; margin: 0; padding: 0 0 6px; }
+.hist li { grid-column: 1 / 4; display: grid; grid-template-columns: subgrid; column-gap: 12px; align-items: center; min-height: 32px; padding-left: 8px; border-top: 1px dashed var(--gs-border); font-size: 13px; }
+.hist .ev-type { overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.hist .val { font-size: 13px; text-align: right; }
+.hist li > :first-child { color: var(--gs-text); }
+.ats + .state-box, .chips + .state-box { height: auto; min-height: 0; padding-top: 24px; }
+
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="app-top"><b>Área do Gestor</b><span>Protótipo de widget</span></header>
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › Eventos Corporativos › Proposta B</div>
+  <h1>Proposta B · Eventos dos meus ativos</h1>
+  <p>Responde "algum ativo da carteira teve evento?". O gestor mantém a lista dos tickers que acompanha. Cada linha mostra o último evento do ativo no período, com Data Ex, pagamento e valor, e se abre para os demais. Quem tem Data Ex hoje aparece primeiro, com a etiqueta EX HOJE.</p>
+</section>
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="4" max="12" value="5" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg"><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="filtered" aria-pressed="false">Filtrado</button><button type="button" data-v="expanded" aria-pressed="false">Expandido</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button><button type="button" data-v="stale" aria-pressed="false">Desatualizado</button></div></div>
+  <p class="demo-note">Dados fictícios no formato da página. "Hoje" é sexta, 11/12/2026.</p>
+</div>
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>Na largura mínima (4 colunas), com 7 e com 12 colunas, todos com 6 linhas de altura.</p>
+  <div class="panel" id="panel"></div>
+</section>
+<script>
+/* ───────────── Dados fictícios (formato da página /home/eventos-corporativos) ───────────── */
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/eventos-corporativos';
+const HOJE = '11/12/2026';
+const DATA_COM_AJUDA = 'A coluna "Data com" indica até qual data o investidor pode adquirir o ativo para ser elegível ao recebimento do provento especificado.';
+const fmt = new Intl.NumberFormat('pt-BR');
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const toD = s => { const [d, m, y] = s.split('/').map(Number); return new Date(y, m - 1, d); };
+const toS = d => [d.getDate(), d.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/') + '/' + d.getFullYear();
+const key = s => s.split('/').reverse().join('');
+const curta = s => s.slice(0, 5);
+const proxUtil = s => { const d = toD(s); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); return toS(d); };
+const diaSemana = s => DIAS[toD(s).getDay()];
+const diasAtras = s => Math.round((toD(HOJE) - toD(s)) / 864e5);
+
+/* ticker: [ISIN, Empresa (nome de pregão), Razão Social, Segmento, Lote Padrão de Negociação] */
+const CIA = {
+  PETR4: ['BRPETRACNPR6', 'PETROBRAS', 'PETROLEO BRASILEIRO S.A. PETROBRAS', 'Empresas', 100],
+  VALE3: ['BRVALEACNOR0', 'VALE', 'VALE S.A.', 'Empresas', 100],
+  ITUB4: ['BRITUBACNPR1', 'ITAUUNIBANCO', 'ITAU UNIBANCO HOLDING S.A.', 'Empresas', 100],
+  BBAS3: ['BRBBASACNOR3', 'BRASIL', 'BANCO DO BRASIL S.A.', 'Empresas', 100],
+  BBDC4: ['BRBBDCACNPR8', 'BRADESCO', 'BANCO BRADESCO S.A.', 'Empresas', 100],
+  B3SA3: ['BRB3SAACNOR6', 'B3', 'B3 S.A. - BRASIL, BOLSA, BALCAO', 'Empresas', 100],
+  TAEE11: ['BRTAEECDAM10', 'TAESA', 'TRANSMISSORA ALIANCA DE ENERGIA ELETRICA S.A.', 'Empresas', 100],
+  CMIG4: ['BRCMIGACNPR3', 'CEMIG', 'CIA ENERGETICA DE MINAS GERAIS - CEMIG', 'Empresas', 100],
+  WEGE3: ['BRWEGEACNOR0', 'WEG', 'WEG S.A.', 'Empresas', 100],
+  GUAR3: ['BRGUARACNOR4', 'GUARARAPES', 'GUARARAPES CONFECCOES S.A.', 'Empresas', 100],
+  PINE4: ['BRPINEACNPR8', 'PINE', 'BCO PINE S.A.', 'Empresas', 100],
+  OIBR4: ['BROIBRACNPR8', 'OI', 'OI S.A.', 'Empresas', 100],
+  RSID3: ['BRRSIDACNOR8', 'ROSSI RESID', 'ROSSI RESIDENCIAL S.A.', 'Empresas', 100],
+  QUAL3: ['BRQUALACNOR6', 'QUALICORP', 'QUALICORP CONSULTORIA E CORRETORA DE SEGUROS S.A.', 'Empresas', 100],
+  CPFE3: ['BRCPFEACNOR0', 'CPFL ENERGIA', 'CPFL ENERGIA S.A.', 'Empresas', 100],
+  CEGR3: ['BRCEGRACNOR4', 'CEG', 'CIA DISTRIB DE GAS DO RIO DE JANEIRO-CEG', 'Empresas', 100],
+  CEGR1: ['BRCEGRD01OR9', 'CEG', 'CIA DISTRIB DE GAS DO RIO DE JANEIRO-CEG', 'Empresas', 100],
+  ENEV3: ['BRENEVACNOR8', 'ENEVA', 'ENEVA S.A', 'Empresas', 100],
+  PTBL3: ['BRPTBLACNOR8', 'PORTOBELLO', 'PBG S/A', 'Empresas', 100],
+  JSLG1: ['BRJSLGD01OR7', 'JSL', 'JSL S.A.', 'Empresas', 100],
+  VULC3: ['BRVULCACNOR2', 'VULCABRAS', 'VULCABRAS S.A.', 'Empresas', 100],
+  HGLG11: ['BRHGLGCTF004', 'FII CSHG LOG', 'CSHG LOGISTICA FDO INV IMOB', 'Fundos', 1],
+  KNRI11: ['BRKNRICTF007', 'FII KINEA', 'KINEA RENDA IMOBILIARIA FDO INV IMOB', 'Fundos', 1],
+  MXRF11: ['BRMXRFCTF008', 'FII MAXI REN', 'MAXI RENDA FDO INV IMOB', 'Fundos', 1],
+  DIVO11: ['BRDIVOCTF001', 'IT NOW IDIV', 'IT NOW IDIV FUNDO DE INDICE', 'ETFs', 1],
+  AAPL34: ['BRAAPLBDR004', 'APPLE', 'APPLE INC.', 'BDRs', 1],
+  MSFT34: ['BRMSFTBDR006', 'MICROSOFT', 'MICROSOFT CORP.', 'BDRs', 1],
+  /* sem eventos no período */
+  ABEV3: ['BRABEVACNOR1', 'AMBEV S/A', 'AMBEV S.A.', 'Empresas', 100],
+  SUZB3: ['BRSUZBACNOR0', 'SUZANO S.A.', 'SUZANO S.A.', 'Empresas', 100],
+  RENT3: ['BRRENTACNOR4', 'LOCALIZA', 'LOCALIZA RENT A CAR S.A.', 'Empresas', 100],
+  BOVA11: ['BRBOVACTF003', 'ISHARES BOVA', 'ISHARES IBOVESPA FUNDO DE INDICE', 'ETFs', 1],
+};
+/* Tipo de evento (como a tabela mostra) → grupo do Detalhamento da página */
+const GRUPO_DE = {
+  'DIVIDENDO': 'dinheiro', 'JRS CAP PROPRIO': 'dinheiro', 'RENDIMENTO': 'dinheiro', 'AMORTIZACAO': 'dinheiro', 'RESTITUICAO CAPITAL': 'dinheiro',
+  'BONIFICACAO': 'ativos', 'DESDOBRAMENTO': 'ativos', 'GRUPAMENTO': 'ativos', 'INCORPORACAO': 'ativos',
+  'SUBSCRICAO': 'subscricao', 'EXERCICIO SUBS': 'subscricao',
+  'ATUALIZACAO': 'outros', 'RESG TOTAL RV': 'outros',
+};
+const GRUPOS = [['dinheiro', 'Em dinheiro'], ['ativos', 'Em ativos'], ['subscricao', 'Subscrição'], ['outros', 'Outros']];
+const GRUPO_NOME = Object.fromEntries(GRUPOS);
+/* [Data Com, ticker, tipo, unidade (R$ | % | ''), valor, início de pagamento, deliberado em, fato relevante] */
+const BRUTO = [
+  ['10/12/2026', 'PETR4', 'DIVIDENDO', 'R$', 0.4523681, '22/12/2026', '06/11/2026', 1],
+  ['10/12/2026', 'PINE4', 'JRS CAP PROPRIO', 'R$', 0.0897, '17/12/2026', '10/12/2026', 0],
+  ['10/12/2026', 'GUAR3', 'DIVIDENDO', 'R$', 0.125, '17/12/2026', '10/12/2026', 0],
+  ['10/12/2026', 'WEGE3', 'DESDOBRAMENTO', '%', 100, '', '24/11/2026', 1],
+  ['10/12/2026', 'HGLG11', 'RENDIMENTO', 'R$', 1.1, '16/12/2026', '01/12/2026', 0],
+  ['09/12/2026', 'ITUB4', 'JRS CAP PROPRIO', 'R$', 0.017, '04/01/2027', '01/12/2026', 0],
+  ['09/12/2026', 'AAPL34', 'DIVIDENDO', 'R$', 0.0362184, '19/12/2026', '20/11/2026', 0],
+  ['08/12/2026', 'OIBR4', 'BONIFICACAO', '%', 20, '', '08/12/2026', 1],
+  ['08/12/2026', 'RSID3', 'GRUPAMENTO', '', 0.5, '', '08/12/2026', 1],
+  ['08/12/2026', 'QUAL3', 'ATUALIZACAO', '%', 100, '', '08/12/2026', 0],
+  ['08/12/2026', 'KNRI11', 'RENDIMENTO', 'R$', 1, '16/12/2026', '01/12/2026', 0],
+  ['08/12/2026', 'MXRF11', 'RENDIMENTO', 'R$', 0.1, '16/12/2026', '01/12/2026', 0],
+  ['07/12/2026', 'BBAS3', 'JRS CAP PROPRIO', 'R$', 0.2236419, '30/12/2026', '20/11/2026', 0],
+  ['07/12/2026', 'CMIG4', 'DIVIDENDO', 'R$', 0.3912, '30/06/2027', '19/11/2026', 1],
+  ['03/12/2026', 'TAEE11', 'DIVIDENDO', 'R$', 0.5231, '15/12/2026', '19/11/2026', 0],
+  ['03/12/2026', 'VALE3', 'JRS CAP PROPRIO', 'R$', 1.913872, '12/12/2026', '26/11/2026', 1],
+  ['03/12/2026', 'CPFE3', 'ATUALIZACAO', '%', 100, '', '03/12/2026', 0],
+  ['02/12/2026', 'B3SA3', 'JRS CAP PROPRIO', 'R$', 0.1129, '08/01/2027', '26/11/2026', 0],
+  ['02/12/2026', 'PINE4', 'BONIFICACAO', '%', 20, '', '02/12/2026', 1],
+  ['02/12/2026', 'DIVO11', 'RENDIMENTO', 'R$', 0.6418, '10/12/2026', '25/11/2026', 0],
+  ['01/12/2026', 'BBDC4', 'JRS CAP PROPRIO', 'R$', 0.0198, '04/01/2027', '01/11/2026', 0],
+  ['27/11/2026', 'CEGR3', 'SUBSCRICAO', '%', 50, '', '18/11/2026', 1],
+  ['27/11/2026', 'ENEV3', 'GRUPAMENTO', '', 0.5, '', '27/11/2026', 1],
+  ['27/11/2026', 'MSFT34', 'DIVIDENDO', 'R$', 0.0465, '11/12/2026', '17/11/2026', 0],
+  ['26/11/2026', 'PTBL3', 'DIVIDENDO', 'R$', 0.0784, '04/12/2026', '26/11/2026', 0],
+  ['26/11/2026', 'VULC3', 'RESG TOTAL RV', '%', 100, '', '26/11/2026', 1],
+  ['26/11/2026', 'JSLG1', 'EXERCICIO SUBS', '%', 20, '', '26/11/2026', 0],
+  ['20/11/2026', 'CEGR1', 'EXERCICIO SUBS', '%', 50, '', '18/11/2026', 0],
+  ['20/11/2026', 'ITUB4', 'JRS CAP PROPRIO', 'R$', 0.017, '01/12/2026', '03/11/2026', 0],
+  ['20/11/2026', 'PETR4', 'JRS CAP PROPRIO', 'R$', 0.2967, '20/12/2026', '06/11/2026', 0],
+  ['12/11/2026', 'HGLG11', 'RENDIMENTO', 'R$', 1.1, '14/11/2026', '03/11/2026', 0],
+  ['12/11/2026', 'MXRF11', 'RENDIMENTO', 'R$', 0.1, '14/11/2026', '03/11/2026', 0],
+  ['11/11/2026', 'KNRI11', 'RENDIMENTO', 'R$', 1, '14/11/2026', '03/11/2026', 0],
+  ['14/10/2026', 'BBAS3', 'JRS CAP PROPRIO', 'R$', 0.1987, '30/10/2026', '29/09/2026', 0],
+  ['07/10/2026', 'TAEE11', 'DIVIDENDO', 'R$', 0.4486, '20/10/2026', '23/09/2026', 0],
+];
+const EVENTOS = BRUTO.map(([com, tk, tipo, un, v, pag, del, fato], i) => {
+  const [isin, emp, razao, seg, lote] = CIA[tk];
+  return { id: 'e' + i, com, ex: proxUtil(com), tk, isin, emp, razao, seg, lote, tipo, grupo: GRUPO_DE[tipo], un, v, pag, del, fato: !!fato };
+}).sort((a, b) => key(b.ex).localeCompare(key(a.ex)) || a.tk.localeCompare(b.tk));
+const POR_ID = Object.fromEntries(EVENTOS.map(e => [e.id, e]));
+const DATAS_EX = [...new Set(EVENTOS.map(e => e.ex))];   /* só as datas que têm eventos, da mais recente */
+const TICKERS = Object.keys(CIA).sort();
+
+/* Valor/Percentual: todas as casas significativas, nunca arredonda */
+const num = (v, min) => v.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: 11 });
+function valor(e, html = true) {
+  if (e.un === 'R$') return html ? `<small>R$</small> ${num(e.v, 2)}` : `R$ ${num(e.v, 2)}`;
+  if (e.un === '%') return `${num(e.v, 0)}%`;
+  return html ? `<small>fator</small> ${num(e.v, 0)}` : `fator ${num(e.v, 0)}`;
+}
+const valorAria = e => e.un === 'R$' ? `${num(e.v, 2)} reais por ${e.lote === 1 ? 'cota' : 'ação'}` : e.un === '%' ? `${num(e.v, 0)} por cento` : `fator ${num(e.v, 0)}`;
+const pagamento = e => e.pag || 'Não se aplica';
+
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const svg = (p, s = 16, w = 1.5) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I = {
+  cal: svg('<rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h2M14 13.5h2M8 16.5h2"/>', 18),
+  star: svg('<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.8Z"/>', 18),
+  list: svg('<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.5M4 12h.5M4 17.5h.5"/>', 18),
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 14, 1.8),
+  left: svg('<path d="m15 6-6 6 6 6"/>', 18, 1.8),
+  right: svg('<path d="m9 6 6 6-6 6"/>', 18, 1.8),
+  x: svg('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
+  chev: svg('<path d="m6 9 6 6 6-6"/>'),
+  refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>'),
+  download: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'),
+  ext: svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  doc: svg('<path d="M6 3.5h8l4 4v13H6Z"/><path d="M14 3.5v4h4M9 12.5h6M9 16h6"/>'),
+  info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8v.5"/>', 14),
+  empty: svg('<rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M9.5 13l5 5M14.5 13l-5 5"/>', 40, 1.2),
+  error: svg('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
+  warn: svg('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, um, varios) => `${fmt.format(n)} ${n === 1 ? um : varios}`;
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+let uid = 0;
+const instances = [];
+
+function createWidget(slot, props = {}) {
+  const w = { id: 'w' + (++uid), slot, state: 'normal', title: props.title || SPEC.title, showAll: false, configuring: false, msg: '' };
+  SPEC.init(w, props);
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('input', e => SPEC.onInput && SPEC.onInput(w, e));
+  slot.addEventListener('change', e => SPEC.onChange && SPEC.onChange(w, e));
+  slot.addEventListener('submit', e => e.preventDefault());
+  slot.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && closeMenu(w)) { w.slot.querySelector('[data-act=menu]').focus(); return; }
+    SPEC.onKey && SPEC.onKey(w, e);
+  });
+  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) closeMenu(w); });
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+function render(w, focus) {
+  const busy = w.state === 'loading', off = busy || w.state === 'error';
+  const count = off ? null : SPEC.count(w);
+  let body;
+  if (w.configuring) body = `<form class="cfg" data-cfg><h3>Configurar widget</h3><div class="field"><span class="lbl">Título</span><input name="title" aria-label="Título" value="${esc(w.title)}"></div>${SPEC.config(w)}<div class="cfg-actions"><button type="button" class="btn-text" data-act="cfg-cancel">Cancelar</button><button type="button" class="btn-outline" data-act="cfg-save">Salvar</button></div></form>`;
+  else if (busy) body = SPEC.skeleton(w) + '<span class="sr" role="status">Carregando eventos corporativos…</span>';
+  else if (w.state === 'error') body = `<div class="state-box">${I.error}<p>Não foi possível carregar os eventos corporativos.</p><small>O serviço não respondeu. Tente de novo em alguns instantes.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else body = (w.state === 'stale' ? `<div class="stale" role="status">${I.warn}<span>Dados de 10/12/2026 às 19:00. Eventos deliberados depois disso ainda não aparecem.</span><button class="btn-text" data-act="refresh">Atualizar</button></div>` : '') + SPEC.body(w);
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${SPEC.icon}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}${count == null ? '' : ` <span class="wg-count num">(${fmt.format(count)})</span>`}</h2>
+        <div class="wg-sub">${off ? 'Organizados por Data Ex' : SPEC.sub(w)}</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${esc(w.title)}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">
+      <button role="menuitem" data-act="refresh">${I.refresh} Atualizar</button>
+      ${SPEC.menu ? SPEC.menu(w) : ''}
+      <hr><button role="menuitem" data-act="config">${I.gear} Configurar widget</button>
+      <button role="menuitem" data-act="open">${I.ext} Abrir página completa</button>
+    </div>
+    <div class="wg-body">${body}</div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num" role="status">${w.msg || (off ? '' : SPEC.foot(w))}</span>
+    </footer>
+  </section>`;
+  fit(w);
+  if (focus) w.slot.querySelector(focus)?.focus();
+}
+/* corta a lista num item inteiro quando não cabe na altura */
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  const list = body.querySelector('[data-fit]'); if (!list) return;
+  const items = [...list.children]; items.forEach(e => { e.hidden = false; });
+  if (w.showAll || !items.length) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
+  if (items[items.length - 1].getBoundingClientRect().bottom <= limit) return;
+  let cut = items.findIndex(it => it.getBoundingClientRect().bottom > limit - 36);
+  while (cut > 0 && items[cut - 1].matches('[data-group]')) cut--;   /* não termina num cabeçalho de grupo */
+  const hidden = items.slice(Math.max(cut, 1));
+  hidden.forEach(it => { it.hidden = true; });
+  const n = hidden.filter(it => !it.matches('[data-group], .det-row')).length;
+  if (n) (list.closest('table') || list).insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all">Mostrar mais ${plural(n, SPEC.unit[0], SPEC.unit[1])}</button>`);
+}
+function closeMenu(w) {
+  const m = w.slot.querySelector('.menu'); if (!m || !m.classList.contains('open')) return false;
+  m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); return true;
+}
+function flashMsg(w, t) { w.msg = t; const el = w.slot.querySelector('.foot-meta'); if (el) el.textContent = t; clearTimeout(w.msgT); w.msgT = setTimeout(() => { w.msg = ''; const e2 = w.slot.querySelector('.foot-meta'); if (e2 && w.state !== 'loading' && w.state !== 'error') e2.textContent = SPEC.foot(w); }, 2600); }
+function load(w) { w.state = 'loading'; render(w); setTimeout(() => { w.state = 'normal'; render(w); }, 900); }
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!e.target.closest('.menu')) closeMenu(w); return; }
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button').focus(); return; }
+  closeMenu(w);
+  if (act === 'refresh' || act === 'retry') load(w);
+  else if (act === 'open') window.open(PAGE_URL, '_blank', 'noopener');
+  else if (act === 'all') { w.showAll = true; render(w); }
+  else if (act === 'fato') flashMsg(w, `Fato relevante de ${b.dataset.tk}: o download é feito pela aplicação`);
+  else if (act === 'config') { w.configuring = true; render(w, '[data-cfg] input'); }
+  else if (act === 'cfg-cancel') { w.configuring = false; render(w); }
+  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value.trim() || w.title; SPEC.save(w, f); w.configuring = false; w.showAll = false; render(w); }
+  else SPEC.onAct(w, act, b, e);
+}
+
+/* ───────────── Demonstração ───────────── */
+function demo() {
+  const colW = s => s * 100 + (s - 1) * 16;
+  const main = document.getElementById('main'), span = document.getElementById('span'), out = document.getElementById('spanOut');
+  const setSpan = () => { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; };
+  span.addEventListener('input', setSpan); setSpan();
+  createWidget(main);
+  const panel = document.getElementById('panel');
+  [+span.min, 7, 12].forEach(s => {
+    const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+    const holder = document.createElement('div'); holder.className = 'holder'; holder.style.height = '100%';
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
+    slot.append(tag, holder); panel.append(slot); createWidget(holder);
+  });
+  const seg = document.getElementById('stateSeg');
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    instances.forEach(w => { w.configuring = false; w.showAll = false; SPEC.demoState(w, b.dataset.v); w.state = ['loading', 'error', 'stale'].includes(b.dataset.v) ? b.dataset.v : 'normal'; render(w); });
+  });
+}
+/* ───────────── Proposta B · Meus ativos ───────────── */
+const INICIAIS = ['PETR4', 'ITUB4', 'VALE3', 'BBAS3', 'TAEE11', 'HGLG11', 'WEGE3', 'ABEV3', 'B3SA3'];
+const PERIODOS = [[7, '7 dias'], [30, '30 dias'], [0, 'Todo o período']];
+const SPEC = {
+  title: 'Eventos dos meus ativos',
+  icon: I.star,
+  unit: ['ativo', 'ativos'],
+  init(w, p) { w.ativos = [...(p.ativos || INICIAIS)]; w.periodo = p.periodo ?? 30; w.q = ''; w.open = new Set(); },
+  eventos: (w, tk) => EVENTOS.filter(e => e.tk === tk && (!w.periodo || diasAtras(e.ex) <= w.periodo)),
+  count: w => w.ativos.length,
+  sub(w) {
+    const n = w.ativos.filter(t => EVENTOS.some(e => e.tk === t && e.ex === HOJE)).length;
+    const s = w.ativos.filter(t => EVENTOS.some(e => e.tk === t && diasAtras(e.ex) <= 7)).length;
+    return n ? `${plural(n, 'ativo', 'ativos')} com Data Ex hoje · ${s} na semana` : `${plural(s, 'ativo', 'ativos')} com Data Ex nos últimos 7 dias`;
+  },
+  foot: w => `Período: ${w.periodo ? `últimos ${w.periodo} dias` : `desde ${curta(DATAS_EX.at(-1))}`}`,
+  body(w) {
+    const add = `<div class="add"><div class="field"><span class="lbl">Adicionar ativo</span><input data-q value="${esc(w.q)}" placeholder="Ticker, ex.: BBDC4" autocomplete="off" spellcheck="false" aria-controls="${w.id}-s" aria-autocomplete="list">${I.plus}</div><ul class="sugg" id="${w.id}-s" hidden></ul></div>`;
+    const chips = `<div class="chips" role="group" aria-label="Período por Data Ex">${PERIODOS.map(([d, l]) => `<button type="button" class="chip" data-act="periodo" data-d="${d}" aria-pressed="${w.periodo === d}">${l}</button>`).join('')}</div>`;
+    if (!w.ativos.length) return add + chips + `<div class="state-box">${I.empty}<p>Nenhum ativo acompanhado.</p><small>Adicione os tickers da carteira para ver dividendos, JCP, bonificações e subscrições de cada um.</small></div>`;
+    const linhas = w.ativos.map(tk => ({ tk, evs: SPEC.eventos(w, tk) }))
+      .sort((a, b) => (b.evs.length > 0) - (a.evs.length > 0) || (a.evs[0] && b.evs[0] ? key(b.evs[0].ex).localeCompare(key(a.evs[0].ex)) : 0) || a.tk.localeCompare(b.tk));
+    return add + chips + `<ul class="ats" data-fit aria-label="Ativos acompanhados">${linhas.map(({ tk, evs }) => {
+      const e = evs[0], aberto = w.open.has(tk) && evs.length > 1;
+      const emp = CIA[tk] ? CIA[tk][1] : '';
+      const quando = e ? (e.ex === HOJE ? '<span class="badge">Ex hoje</span>' : '') : '';
+      return `<li class="at${aberto ? ' open' : ''}">
+        <button type="button" class="at-main" data-act="exp" data-tk="${tk}" ${evs.length > 1 ? `aria-expanded="${aberto}"` : 'aria-disabled="true"'} aria-label="${tk}${e ? `, último evento ${e.tipo.toLowerCase()} com Data Ex ${e.ex}, ${valorAria(e)}${evs.length > 1 ? `. Mais ${evs.length - 1} no período` : ''}` : ', sem eventos no período'}">
+          <span class="at-who"><span class="tk">${tk}</span><span class="sec">${esc(emp)}</span></span>
+          ${e ? `<span class="at-what"><span class="at-l1"><span class="ev-type">${e.tipo}</span>${quando}</span><span class="sec">Data Ex ${curta(e.ex)}${e.pag ? ` · Pagamento ${curta(e.pag)}` : ''}</span></span>
+          <span class="val">${valor(e)}</span>` : `<span class="at-what none">Sem eventos ${w.periodo ? `nos últimos ${w.periodo} dias` : 'no período'}</span><span class="val dash">-</span>`}
+          <span class="at-more">${evs.length > 1 ? `<span class="more-n">+${evs.length - 1}</span>${I.chev}` : ''}</span>
+        </button>
+        <button type="button" class="icon-btn rm" data-act="rm" data-tk="${tk}" aria-label="Deixar de acompanhar ${tk}" title="Deixar de acompanhar">${I.x}</button>
+        ${aberto ? `<ul class="hist" aria-label="Outros eventos de ${tk}">${evs.slice(1).map(x => `<li><span class="num">${curta(x.ex)}</span><span class="ev-type">${x.tipo}</span><span class="val">${valor(x)}</span></li>`).join('')}</ul>` : ''}
+      </li>`; }).join('')}</ul>`;
+  },
+  sugerir(w) {
+    const ul = w.slot.querySelector('.sugg'), q = norm(w.q.trim());
+    if (!ul) return;
+    if (!q) { ul.hidden = true; return; }
+    const r = Object.keys(CIA).filter(t => t.includes(q) || norm(CIA[t][1]).includes(q)).sort((a, b) => b.startsWith(q) - a.startsWith(q) || a.localeCompare(b));
+    ul.hidden = false;
+    ul.innerHTML = !r.length ? '<li class="none">Nenhum ativo encontrado.</li>'
+      : r.slice(0, 6).map(t => { const ja = w.ativos.includes(t), n = EVENTOS.filter(e => e.tk === t).length; return `<li><button type="button" data-act="pick" data-tk="${t}" ${ja ? 'disabled' : ''}><span><span class="tk">${t}</span><span class="sec">${ja ? 'Já acompanhado' : esc(CIA[t][1])}</span></span><span class="sec">${plural(n, 'evento', 'eventos')}</span></button></li>`; }).join('');
+  },
+  onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; SPEC.sugerir(w); } },
+  onKey(w, e) {
+    const input = w.slot.querySelector('[data-q]'); if (!input) return;
+    const itens = [...w.slot.querySelectorAll('.sugg button:not(:disabled)')], i = itens.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' && itens.length && (e.target === input || i >= 0)) { e.preventDefault(); itens[Math.min(i + 1, itens.length - 1)].focus(); }
+    else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? itens[i - 1] : input).focus(); }
+    else if (e.key === 'Enter' && e.target === input && itens.length) { e.preventDefault(); itens[0].click(); }
+    else if (e.key === 'Escape' && (e.target === input || i >= 0)) { w.q = ''; input.value = ''; SPEC.sugerir(w); input.focus(); }
+  },
+  onAct(w, act, b) {
+    if (act === 'pick') { w.ativos.unshift(b.dataset.tk); w.q = ''; render(w, '[data-q]'); flashMsg(w, `${b.dataset.tk} adicionado`); }
+    else if (act === 'rm') { w.ativos = w.ativos.filter(t => t !== b.dataset.tk); w.open.delete(b.dataset.tk); render(w, '[data-q]'); flashMsg(w, `${b.dataset.tk} removido`); }
+    else if (act === 'periodo') { w.periodo = +b.dataset.d; w.showAll = false; render(w, `[data-act=periodo][data-d="${b.dataset.d}"]`); }
+    else if (act === 'exp') { if (b.getAttribute('aria-disabled')) return; const t = b.dataset.tk; w.open.has(t) ? w.open.delete(t) : w.open.add(t); w.showAll = w.showAll || w.open.has(t); render(w, `[data-act=exp][data-tk=${t}]`); }
+  },
+  skeleton: () => `<div aria-hidden="true" style="display:grid;gap:8px"><div class="sk" style="height:44px"></div><div style="display:flex;gap:6px"><div class="sk" style="height:32px;width:72px;border-radius:16px"></div><div class="sk" style="height:32px;width:80px;border-radius:16px"></div><div class="sk" style="height:32px;width:120px;border-radius:16px"></div></div>${'<div style="display:grid;grid-template-columns:80px 1fr 80px;gap:16px;padding:14px 8px;border-bottom:1px solid var(--gs-border)"><div class="sk" style="height:14px"></div><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:14px"></div></div>'.repeat(5)}</div>`,
+  config: w => `<div class="field"><span class="lbl">Ativos acompanhados (separados por vírgula)</span><input name="ativos" aria-label="Ativos acompanhados" value="${w.ativos.join(', ')}"></div><div class="field"><span class="lbl">Período inicial</span><select name="periodo" aria-label="Período inicial">${PERIODOS.map(([d, l]) => `<option value="${d}" ${w.periodo === d ? 'selected' : ''}>${l}</option>`).join('')}</select>${I.chev}</div>`,
+  save(w, f) { w.ativos = [...new Set(f.ativos.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean))]; w.periodo = +f.periodo.value; },
+  demoState(w, v) { w.q = ''; w.open = new Set(); w.ativos = v === 'empty' ? [] : [...INICIAIS]; w.periodo = v === 'filtered' ? 7 : 30; if (v === 'expanded') w.open.add('PETR4'); },
+};
+
+demo();
+</script>
+</body>
+</html>

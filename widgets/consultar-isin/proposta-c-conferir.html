@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de ISIN · Proposta C · Conferir lista</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties
+  title:        string                         = "Conferir ISINs"
+  minCols:      5                              (largura mínima: 5 colunas = 564px; o software não deixa reduzir abaixo disso)
+  minRows:      6                              (altura mínima: 6 linhas de 80px = 464px; o que não cabe vira "Mostrar mais")
+  colSpan:      5..12                          = 6
+  lista:        string                         = ""        (códigos colados ao abrir; vazio mostra a instrução)
+  ordem:        "situacao"|"entrada"           = "situacao"  (situacao: inválidos e não encontrados primeiro)
+  maxCodigos:   number                         = 50        (por conferência; sugestão)
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 7;
+  --hit: #cdeefa; --tile: #e8eef6; --warn-bg: #fff4ee;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: var(--hit); color: var(--gs-navy); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 240px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--gs-primary); border-radius: 18px; overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 36ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); row-gap: calc(var(--gutter) + 22px); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter)); }
+.panel .slot { width: auto; height: auto; margin-top: 22px; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; position: relative; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 240px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 0 4px; border-radius: 2px; text-decoration: none; white-space: nowrap; }
+.btn-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.state-box { min-height: 200px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 24px 8px 16px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 30ch; overflow-wrap: anywhere; }
+.state-box small { font-size: 12px; line-height: 16px; max-width: 34ch; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.stale { display: flex; align-items: center; gap: 8px; margin: 0 -16px 10px; padding: 4px 8px 4px 16px; background: var(--warn-bg); font-size: 12px; line-height: 16px; color: var(--gs-text-strong); }
+.stale svg { flex: none; color: var(--gs-danger); }
+.stale .btn-text { margin-left: auto; flex: none; }
+
+/* busca (campo "filled" da página) */
+.find { position: sticky; top: 0; z-index: 2; background: #fff; padding: 0 0 8px; }
+.search { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent); transition: box-shadow var(--gs-dur-fast) var(--gs-ease); }
+.search:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.search.bad { box-shadow: inset 0 -2px 0 var(--gs-danger); }
+.search .lbl { position: absolute; left: 38px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gs-text-strong); pointer-events: none; }
+.search input { display: block; width: 100%; height: 48px; border: 0; background: transparent; padding: 16px 40px 2px 38px; font-size: 15px; font-weight: 700; letter-spacing: .6px; color: var(--gs-ink); text-transform: uppercase; font-variant-numeric: tabular-nums; border-radius: 3px 3px 0 0; }
+.search input::placeholder { color: #737b86; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.search input:focus { outline: none; }
+.search .clear { position: absolute; right: 8px; top: 8px; }
+.find-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 16px; padding: 6px 0 0; min-height: 22px; }
+.find-meta .bad { color: var(--gs-danger); font-weight: 700; }
+.find-meta kbd { font: inherit; font-weight: 700; color: var(--gs-text-strong); border: 1px solid var(--gs-border); border-radius: 3px; padding: 0 4px; background: #fff; }
+mark { background: var(--hit); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px var(--hit); }
+
+
+/* ───────────── Proposta C: conferir lista ───────────── */
+.paste { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent); }
+.paste:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.paste .lbl { position: absolute; left: 12px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.paste textarea { display: block; width: 100%; height: 64px; resize: none; border: 0; background: transparent; padding: 20px 12px 6px; font-size: 13.5px; line-height: 19px; font-weight: 700; letter-spacing: .4px; color: var(--gs-ink); font-variant-numeric: tabular-nums; scrollbar-width: thin; }
+.paste textarea::placeholder { font-weight: 400; letter-spacing: 0; color: #737b86; }
+.paste textarea:focus { outline: none; }
+.act-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0 10px; }
+.act-row .meta { margin-left: auto; font-size: 12px; line-height: 16px; }
+.btn-solid { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 18px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: var(--gs-primary); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.btn-solid:hover { background: #0057c4; }
+.btn-solid:disabled { background: #fff; border-color: var(--gs-text-muted); color: var(--gs-text-muted); cursor: default; }
+.sum { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-text-strong); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background var(--gs-dur-fast) var(--gs-ease), border-color var(--gs-dur-fast) var(--gs-ease); }
+.chip:hover { border-color: var(--gs-accent-soft); }
+.chip .num { font-weight: 400; color: var(--gs-text); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+.chip[aria-checked=true] { background: var(--gs-navy); border-color: var(--gs-navy); color: #fff; }
+.chip[aria-checked=true] .num { color: var(--gs-on-dark-muted); }
+.chip[aria-checked=true] .dot { box-shadow: 0 0 0 2px #fff; }
+.chip:disabled { opacity: .5; cursor: default; }
+.tbl-wrap { margin: 0 -16px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+thead th { background: var(--gs-bg-subtle); color: var(--gs-text-strong); font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--gs-border); }
+thead th:first-child, tbody td:first-child { padding-left: 16px; }
+thead th:last-child, tbody td:last-child { padding-right: 16px; }
+th.c-isin { width: 152px; } th.c-sit { width: 164px; }
+tbody td { padding: 8px 12px; border-bottom: 1px solid var(--gs-border); font-size: 13.5px; line-height: 19px; vertical-align: middle; }
+tbody tr:nth-child(even) td { background: var(--gs-bg-subtle); }
+.t-isin { font-weight: 700; color: var(--gs-ink); letter-spacing: .4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.t-isin small { display: block; font-weight: 400; letter-spacing: 0; font-size: 11.5px; line-height: 15px; color: var(--gs-text); }
+.t-em { color: var(--gs-text-strong); overflow-wrap: anywhere; }
+.t-em small { display: block; font-size: 12px; line-height: 16px; color: var(--gs-text); }
+.t-em .why { color: var(--gs-danger); font-weight: 700; }
+.badge { display: inline-block; font-size: 10px; line-height: 22px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; border-radius: var(--gs-radius-badge); padding: 0 8px; white-space: nowrap; border: 2px solid #fff; }
+.badge.ok { background: var(--gs-success); }
+.badge.nf { background: var(--gs-danger); }
+.badge.inv { background: #fff; color: var(--gs-danger); border-color: var(--gs-danger); line-height: 20px; }
+tr.flash td { animation: flash 900ms var(--gs-ease); }
+@keyframes flash { from { background: #e3f4fb; } }
+.fit-more { margin: 6px 0 0; }
+
+/* config */
+.cfg { display: grid; gap: 10px; padding-top: 4px; }
+.cfg h3 { margin: 0; font-size: 14px; color: var(--gs-navy); }
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 10px 2px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); }
+.field input:focus { outline: none; }
+.checks { display: grid; gap: 2px; border: 0; margin: 0; padding: 0; }
+.checks legend { font-size: 11px; line-height: 14px; padding: 0 0 4px; }
+.checks label { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 13.5px; color: var(--gs-text-strong); cursor: pointer; }
+.checks input { width: 16px; height: 16px; accent-color: var(--gs-primary); margin: 0; }
+.cfg-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+
+
+@container wg (width >= 800px) { th.c-isin { width: 170px; } th.c-sit { width: 176px; } .paste textarea { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="app-top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3h3M4 3v20M4 23h3M22 3h-3M22 3v20M22 23h-3" stroke="#fff" stroke-width="2" fill="none"/><text x="13" y="17.5" text-anchor="middle" fill="#fff" font-family="Mulish" font-weight="700" font-size="12">B</text></svg><b>Área do Gestor</b><span>Protótipo de widget</span></header>
+
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › Consulta de ISIN › Proposta C</div>
+  <h1>Proposta C · Conferir lista</h1>
+  <p>Cole vários códigos ISIN de uma vez (de uma planilha, de um e-mail, de uma boleta) e veja quais estão ativos, de quem são e quais têm problema. Um código que não aparece pode estar inativo ou não existir, porque a consulta só retorna ISINs ativos. Códigos com formato ou dígito errado são apontados antes de consultar. Mesmo layout de 5 a 12 colunas.</p>
+</section>
+
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="5" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <label class="ctl"><span class="ctl-lbl">Altura no grid</span>
+    <input type="range" id="rows" min="6" max="10" value="7" aria-describedby="rowsOut">
+    <output id="rowsOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg">
+      <button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="filtered" aria-pressed="false">Filtrado</button><button type="button" data-v="clean" aria-pressed="false">Sem pendências</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button><button type="button" data-v="stale" aria-pressed="false">Desatualizado</button>
+    </div></div>
+  <p class="demo-note">A página consulta um ISIN (ou trecho) por vez. A conferência em lote é sugestão; cada código seria uma consulta ao mesmo serviço.</p>
+</div>
+
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>Na largura mínima (5 colunas), com 7 e com 12 colunas, na mesma altura. A tabela só ganha largura na coluna do emissor.</p>
+  <div class="panel" id="panel"></div>
+</section>
+
+<script>
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const sv = (d, s = 18, w = 1.5) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  isin: sv('<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M7 9v6M9.5 9v6M12.5 9v6M15 9v6M17 9v6"/>'),
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 16),
+  x: sv('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
+  arrow: sv('<path d="M5 12h14M13 6l6 6-6 6"/>', 14, 1.8),
+  right: sv('<path d="m9 6 6 6-6 6"/>', 16, 1.8),
+  left: sv('<path d="m15 6-6 6 6 6"/>', 14, 1.8),
+  copy: sv('<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>', 16),
+  refresh: sv('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>', 16),
+  download: sv('<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>', 16),
+  gear: sv('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>', 16),
+  open: sv('<path d="M8 16 16.5 7.5M9.5 7.5h7v7"/>', 16),
+  warn: sv('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 16),
+  empty: sv('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>', 40, 1.2),
+  error: sv('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
+  history: sv('<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4.5v4h4"/><path d="M12 8v4.5l3 2"/>', 40, 1.2),
+};
+
+/* ───────────── Dados (fictícios, no formato da página) ─────────────
+   Os 33 campos e rótulos são os da tabela de /home/consultar-isin. "-" = vazio na base. */
+const CAMPOS = { isin: 'Código ISIN', nome: 'Nome do Emissor', cnpj: 'CNPJ do Emissor', acao: 'Ação Sofrida', emissor: 'Emissor', cfi: 'Código CFI',
+  dataEmissao: 'Data Emissão', taxa: 'Taxa Juros (%)', vn: 'Valor Nominal (R$)', strike: 'Preço Exercício (R$)', indexador: 'Indexador',
+  pctIdx: 'Percentual Indexador (%)', cetip: 'Código CETIP', tipoAtivo: 'Tipo Ativo', categoria: 'Código Categoria', especie: 'Código Espécie',
+  numEmissao: 'Número Emissão', numSerie: 'Número Série', tipoEmissao: 'Tipo Emissão', objeto: 'Tipo Ativo Objeto', entrega: 'Tipo Entrega',
+  tipoFundo: 'Tipo Fundo', tipoJuros: 'Tipo Juros', mercado: 'Tipo Mercado', status: 'Status ISIN', politicaInv: 'Tipo Política de Investimento do Fundo',
+  tipoVenc: 'Tipo Vencimento', politicaDist: 'Tipo Política de Distribuição de Fundos', forma: 'Tipo Forma', estilo: 'Tipo Estilo Opção',
+  serieOpcao: 'Número de Série de Opção', freqJuros: 'Código Frequência de Juros', primJuros: 'Data Primeiro Pagamento de Juros' };
+const EMISSORES = {
+  PETR: { nome: 'PETROLEO BRASILEIRO S.A. PETROBRAS', cnpj: '33.000.167/0001-01' },
+  VALE: { nome: 'VALE S.A.', cnpj: '33.592.510/0001-54' },
+  B3SA: { nome: 'B3 S.A. - BRASIL, BOLSA, BALCAO', cnpj: '09.346.601/0001-25' },
+  ITUB: { nome: 'ITAU UNIBANCO HOLDING S.A.', cnpj: '60.872.504/0001-23' },
+  HZSC: { nome: 'HORIZONTE COMPANHIA SECURITIZADORA', cnpj: '41.208.355/0001-70' },
+  ATLF: { nome: 'ATLAS LOGISTICA FUNDO DE INVESTIMENTO IMOBILIARIO', cnpj: '44.019.672/0001-08' },
+};
+const IPCA = 'Índice Nacional de Preços ao Consumidor Amplo – IBGE', CDI = 'Taxa CDI CETIP', PRE = 'Taxa Pré-Fixada';
+const acao = (e, cfi, esp) => ({ emissor: e, cfi, categoria: 'Renda Variável', especie: esp, forma: 'Nominativo' });
+const deb = (e, o) => ({ emissor: e, categoria: 'Renda Fixa', especie: 'Debêntures', cfi: 'DBFUFR', vn: '1.000,00', tipoJuros: 'Exponencial', tipoVenc: 'Vencimento Fixo', freqJuros: 'Semestral', forma: 'Nominativo', ...o });
+const opc = (e, o) => ({ emissor: e, categoria: 'Opções', cfi: 'OCEPSR', objeto: 'Ações', estilo: 'Europeu', entrega: 'Física', mercado: 'Opções', especie: 'Opção de Compra', ...o });
+const BASE = [
+  ['BRPETRACNOR', acao('PETR', 'ESVUFR', 'Ordinárias')],
+  ['BRPETRACNPR', { ...acao('PETR', 'EPNNPR', 'Preferenciais'), acao: 'Alterado' }],
+  ['BRPETRDBS0B', deb('PETR', { dataEmissao: '15/09/2022', numEmissao: '9', numSerie: '1', indexador: IPCA, pctIdx: '100,00', taxa: '5,9113', cetip: 'PETR19', primJuros: '15/03/2023' })],
+  ['BRPETRDBS0C', deb('PETR', { dataEmissao: '15/09/2022', numEmissao: '9', numSerie: '2', indexador: IPCA, pctIdx: '100,00', taxa: '6,0402', cetip: 'PETR29', primJuros: '15/03/2023' })],
+  ['BRPETRDBS0D', deb('PETR', { dataEmissao: '10/04/2024', numEmissao: '10', numSerie: '1', indexador: CDI, pctIdx: '100,00', taxa: '0,9500', cetip: 'PETR1A', tipoVenc: 'Resgate Antecipado', primJuros: '10/10/2024' })],
+  ['BRPETRO1L38', opc('PETR', { dataEmissao: '18/11/2026', strike: '38,50', serieOpcao: 'PETRA385' })],
+  ['BRPETRO1L40', opc('PETR', { dataEmissao: '18/11/2026', strike: '40,00', serieOpcao: 'PETRA400' })],
+  ['BRPETRO1X36', opc('PETR', { dataEmissao: '18/11/2026', strike: '36,00', serieOpcao: 'PETRM360', especie: 'Opção de Venda', cfi: 'OPEPSR' })],
+  ['BRVALEACNOR', acao('VALE', 'ESVUFR', 'Ordinárias')],
+  ['BRVALEDBS0A', deb('VALE', { dataEmissao: '20/06/2023', numEmissao: '6', numSerie: '1', indexador: IPCA, pctIdx: '100,00', taxa: '5,6127', cetip: 'VALE16', primJuros: '20/12/2023' })],
+  ['BRVALEO1L62', opc('VALE', { dataEmissao: '18/11/2026', strike: '62,00', serieOpcao: 'VALEA620' })],
+  ['BRVALEO1X58', opc('VALE', { dataEmissao: '18/11/2026', strike: '58,00', serieOpcao: 'VALEM580', especie: 'Opção de Venda', cfi: 'OPEPSR' })],
+  ['BRB3SAACNOR', { ...acao('B3SA', 'ESVUFR', 'Ordinárias'), acao: 'Alterado' }],
+  ['BRB3SADBS0E', deb('B3SA', { dataEmissao: '02/05/2024', numEmissao: '5', numSerie: '1', indexador: CDI, pctIdx: '100,00', taxa: '0,8800', cetip: 'B3SA15', primJuros: '02/11/2024' })],
+  ['BRB3SADBS0F', deb('B3SA', { dataEmissao: '02/05/2024', numEmissao: '5', numSerie: '2', indexador: CDI, pctIdx: '100,00', taxa: '1,0500', cetip: 'B3SA25', primJuros: '02/11/2024' })],
+  ['BRB3SAO1L12', opc('B3SA', { dataEmissao: '18/11/2026', strike: '12,50', serieOpcao: 'B3SAA125' })],
+  ['BRITUBACNOR', acao('ITUB', 'ESVUFR', 'Ordinárias')],
+  ['BRITUBACNPR', acao('ITUB', 'EPNNPR', 'Preferenciais')],
+  ['BRITUBLF0A2', { emissor: 'ITUB', categoria: 'Renda Fixa', especie: 'Letra Financeira', cfi: 'DBVUFR', vn: '50.000,00', dataEmissao: '14/03/2025', indexador: CDI, pctIdx: '104,50', tipoJuros: 'Exponencial', tipoVenc: 'Vencimento Fixo', freqJuros: 'Anual', primJuros: '14/03/2026', cetip: '25C00412871', forma: 'Escritural' }],
+  ['BRHZSCCRI01', { emissor: 'HZSC', categoria: 'Renda Fixa', especie: 'Certificado de Recebíveis Imobiliários', cfi: 'DAFSFR', vn: '1.000,00', dataEmissao: '27/08/2025', numEmissao: '12', numSerie: '1', indexador: IPCA, pctIdx: '100,00', taxa: '7,2500', tipoJuros: 'Exponencial', tipoVenc: 'Plano de Amortização', freqJuros: 'Mensal', primJuros: '27/09/2025', cetip: '25H1923004', forma: 'Escritural', acao: 'Alterado' }],
+  ['BRHZSCCRI02', { emissor: 'HZSC', categoria: 'Renda Fixa', especie: 'Certificado de Recebíveis Imobiliários', cfi: 'DAFSFR', vn: '1.000,00', dataEmissao: '27/08/2025', numEmissao: '12', numSerie: '2', indexador: CDI, pctIdx: '100,00', taxa: '2,1000', tipoJuros: 'Exponencial', tipoVenc: 'Plano de Amortização com Resgate Antecipado', freqJuros: 'Mensal', primJuros: '27/09/2025', cetip: '25H1923005', forma: 'Escritural' }],
+  ['BRHZSCCRA01', { emissor: 'HZSC', categoria: 'Renda Fixa', especie: 'Certificado de Recebíveis do Agronegócio', cfi: 'DAFSFR', vn: '1.000,00', dataEmissao: '05/02/2026', numEmissao: '3', numSerie: '1', indexador: PRE, pctIdx: '-', taxa: '13,4000', tipoJuros: 'Exponencial', tipoVenc: 'Vencimento Fixo', freqJuros: 'Semestral', primJuros: '05/08/2026', cetip: 'CRA026000A1', forma: 'Escritural' }],
+  ['BRATLFCTF00', { emissor: 'ATLF', categoria: 'Veículos de Investimento Coletivo', especie: 'Cotas', cfi: 'CBCIRU', tipoFundo: 'Fechado', politicaInv: 'Renda', politicaDist: 'Distribuição Mensal', dataEmissao: '11/07/2023', forma: 'Escritural' }],
+];
+const L2N = c => /[A-Z]/.test(c) ? String(c.charCodeAt(0) - 55) : c;
+function isinDV(base) { const d = [...base].map(L2N).join(''); let s = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2 === 0) { n *= 2; if (n > 9) n -= 9; } s += n; } return String((10 - s % 10) % 10); }
+const ISINS = BASE.map(([b, o]) => { const e = EMISSORES[o.emissor];
+  const r = { isin: b + isinDV(b), nome: e.nome, cnpj: e.cnpj, acao: 'Incluído', tipoEmissao: 'Doméstica', status: 'Isin Novo', ...o };
+  Object.keys(CAMPOS).forEach(k => { if (r[k] == null || r[k] === '') r[k] = '-'; }); return r; });
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/consultar-isin';
+const ATUALIZADO = '10/12/2026 às 08:31';
+
+/* grupos da ficha: rótulos exatos da página, sem o bloco de identificação do topo */
+const GRUPOS = [
+  { id: 'identificacao', t: 'Identificação', k: ['cfi', 'categoria', 'especie', 'tipoAtivo', 'cetip', 'tipoEmissao', 'forma', 'status'] },
+  { id: 'emissao', t: 'Emissão', k: ['dataEmissao', 'numEmissao', 'numSerie', 'vn', 'tipoVenc'] },
+  { id: 'remuneracao', t: 'Remuneração', k: ['indexador', 'pctIdx', 'taxa', 'tipoJuros', 'freqJuros', 'primJuros'] },
+  { id: 'opcao', t: 'Opção', k: ['objeto', 'strike', 'estilo', 'serieOpcao', 'entrega', 'mercado'] },
+  { id: 'fundo', t: 'Fundo', k: ['tipoFundo', 'politicaInv', 'politicaDist'] },
+];
+const NUMERICOS = new Set(['dataEmissao', 'numEmissao', 'numSerie', 'vn', 'pctIdx', 'taxa', 'primJuros', 'strike', 'cnpj']);
+
+/* ───────────── Utilidades ───────────── */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+function hl(text, q) { if (!q) return esc(text); const i = text.indexOf(q); if (i < 0) return esc(text); return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); }
+const resumo = r => r.categoria === 'Opções' ? `${r.especie} · R$ ${r.strike}` : r.categoria === 'Renda Fixa' ? `${r.especie}${r.numSerie !== '-' ? ` · ${r.numEmissao}ª emissão, série ${r.numSerie}` : ''}` : r.especie;
+/* checa o formato e o dígito verificador (padrão ISO 6166) */
+function checaISIN(q) {
+  if (q.length !== 12) return null;
+  if (!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(q)) return { ok: false, motivo: 'formato' };
+  const dv = isinDV(q.slice(0, 11));
+  return dv === q[11] ? { ok: true } : { ok: false, motivo: 'dv', esperado: dv };
+}
+
+
+I.check = sv('<path d="M4 6.5h9M4 12h9M4 17.5h6"/><path d="m14.5 16 2.2 2.2 4.3-4.7"/>');
+I.paste = sv('<rect x="5.5" y="4.5" width="13" height="16" rx="1.5"/><path d="M9 4.5V3.5h6v1M8.5 10h7M8.5 13.5h7M8.5 17h4"/>', 40, 1.2);
+I.ok = sv('<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>', 40, 1.2);
+
+const SIT = { inv: { l: 'Inválido', ord: 0 }, nf: { l: 'Não encontrado', ord: 1 }, ok: { l: 'Ativo', ord: 2 } };
+const DOT = { ok: 'var(--gs-success)', nf: 'var(--gs-danger)', inv: '#fff;border:2px solid var(--gs-danger);width:10px;height:10px' };
+/* separa por espaço, vírgula, ponto e vírgula ou quebra de linha; mantém a ordem e junta repetidos */
+function parse(txt) {
+  const toks = txt.split(/[\s,;|]+/).map(t => t.toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean);
+  const m = new Map(); toks.forEach((t, i) => { if (m.has(t)) m.get(t).n++; else m.set(t, { cod: t, n: 1, pos: i }); });
+  return [...m.values()];
+}
+function confere(item) {
+  const c = item.cod, chk = c.length === 12 ? checaISIN(c) : { ok: false, motivo: 'tamanho' };
+  if (!chk.ok) return { ...item, sit: 'inv', why: chk.motivo === 'dv' ? `Dígito verificador deveria ser ${chk.esperado}` : chk.motivo === 'tamanho' ? `Tem ${c.length} caracteres; um ISIN tem 12` : 'Formato fora do padrão (2 letras + 9 + 1 dígito)' };
+  const r = ISINS.find(x => x.isin === c);
+  return r ? { ...item, sit: 'ok', r } : { ...item, sit: 'nf', why: 'Inativo ou inexistente na base' };
+}
+
+/* ───────────── Widget ───────────── */
+let uid = 0;
+const instances = [];
+const EXEMPLO = ['BRPETRACNPR6', 'BRVALEACNOR0', 'BRB3SADBS0F4', 'BRITUBACNPR1', 'BRHZSCCRI012', 'BRMGLUACNOR2', 'BRPETRACNPR6', 'BRITUBLF0A23', 'BRB3SAACNOR6', 'BRVALE0AC', 'BRATLFCTF000'];
+function createWidget(slot, props = {}) {
+  const w = { id: 'wc' + (++uid), slot, state: 'normal', title: props.title || 'Conferir ISINs', txt: props.lista ?? exemplo().join('\n'), res: null,
+    f: props.filtro || 'todos', ordem: props.ordem || 'situacao', showAll: false, configuring: false };
+  instances.push(w);
+  if (w.txt) w.res = parse(w.txt).map(confere);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('input', e => { if (e.target.matches('[data-txt]')) { w.txt = e.target.value; updMeta(w); } });
+  slot.addEventListener('keydown', e => onKey(w, e));
+  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) closeMenu(w); });
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+/* os exemplos de ISIN válido usam o dígito calculado; os inválidos ficam como estão */
+function exemplo() { return EXEMPLO.map((c, i) => c.length !== 12 ? c : i === 3 ? c.slice(0, 11) + ((+isinDV(c.slice(0, 11)) + 3) % 10) : fix(c)); }
+function fix(s) { const b = s.slice(0, 11); return b + isinDV(b); }
+
+function render(w) {
+  const busy = w.state === 'loading';
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${I.check}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}</h2>
+        <div class="wg-sub num">Atualizado ${w.state === 'stale' ? '08/12 às 19:00' : '10/12 às 08:31'} · somente ISINs ativos</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${esc(w.title)}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">
+      <button role="menuitem" data-act="copyres">${I.copy} Copiar resultado</button>
+      <button role="menuitem" data-act="refresh">${I.refresh} Conferir de novo</button>
+      <button role="menuitem" data-act="config">${I.gear} Configurar widget</button>
+      <hr><button role="menuitem" data-act="open">${I.open} Abrir Consulta de ISIN</button>
+    </div>
+    <div class="wg-body"></div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num" data-foot></span>
+    </footer>
+  </section>`;
+  renderBody(w);
+}
+
+function renderBody(w) {
+  const body = w.slot.querySelector('.wg-body');
+  if (w.configuring) { body.innerHTML = configView(w); return; }
+  const dis = w.state === 'loading' || w.state === 'error' ? 'disabled' : '';
+  body.innerHTML = (w.state === 'stale' ? `<div class="stale" role="status">${I.warn}<span>Base de 08/12/2026. Um ISIN novo pode aparecer como não encontrado.</span><button class="btn-text" data-act="refresh">Atualizar</button></div>` : '') +
+    `<div class="paste"><label class="lbl" for="${w.id}-ta">Códigos ISIN</label><textarea id="${w.id}-ta" data-txt placeholder="Cole aqui, um por linha ou separados por vírgula" spellcheck="false" aria-describedby="${w.id}-meta" ${dis}>${esc(w.txt)}</textarea></div>
+    <div class="act-row"><button class="btn-solid" data-act="run" ${dis}>Conferir</button><button class="btn-text" data-act="clear" ${dis}>${I.x} Limpar</button><span class="meta num" id="${w.id}-meta" data-meta aria-live="polite"></span></div>
+    <div data-out></div>`;
+  updMeta(w); renderResult(w);
+}
+function updMeta(w) {
+  const m = w.slot.querySelector('[data-meta]'); if (!m) return;
+  const p = parse(w.txt), toks = w.txt.split(/[\s,;|]+/).filter(Boolean).length, dup = toks - p.length;
+  m.textContent = !p.length ? 'Até 50 códigos por vez' : `${p.length} ${p.length > 1 ? 'códigos' : 'código'}${dup ? ` · ${dup} ${dup > 1 ? 'repetidos' : 'repetido'}` : ''}`;
+  const run = w.slot.querySelector('[data-act=run]'); if (run && w.state !== 'loading' && w.state !== 'error') run.disabled = !p.length;
+}
+
+function renderResult(w, flashCods) {
+  const out = w.slot.querySelector('[data-out]'); if (!out) return;
+  const foot = w.slot.querySelector('[data-foot]'); foot.textContent = '';
+  if (w.state === 'loading') {
+    out.innerHTML = `<div aria-hidden="true"><div style="display:flex;gap:6px;padding-bottom:10px">${[76, 70, 120, 84].map(x => `<div class="sk" style="height:32px;width:${x}px;border-radius:16px"></div>`).join('')}</div>
+      <div class="tbl-wrap"><div style="height:33px;background:var(--gs-bg-subtle);border-bottom:1px solid var(--gs-border)"></div>${[0, 1].map(i => `<div style="display:grid;grid-template-columns:128px 1fr 110px;gap:24px;padding:12px 16px;border-bottom:1px solid var(--gs-border)"><div class="sk" style="height:14px"></div><div style="display:grid;gap:6px"><div class="sk" style="height:12px;width:${[70, 55, 62][i]}%"></div><div class="sk" style="height:10px;width:40%"></div></div><div class="sk" style="height:22px;border-radius:12px"></div></div>`).join('')}</div></div><span class="sr" role="status">Conferindo códigos…</span>`;
+    return;
+  }
+  if (w.state === 'error') {
+    out.innerHTML = `<div class="state-box" style="min-height:160px">${I.error.replace('width="40" height="40"', 'width="32" height="32"')}<p>Não foi possível conferir os códigos.</p><small>O serviço de consulta de ISIN não respondeu a tempo. A sua lista continua no campo.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+    return;
+  }
+  if (!w.res || !w.res.length) {
+    out.innerHTML = `<div class="state-box" style="min-height:150px">${I.paste}<p>Cole uma lista de códigos ISIN e clique em Conferir.</p><small>O widget mostra quais estão ativos e de quem são, e aponta os que têm formato ou dígito errado.</small></div>`;
+    return;
+  }
+  const res = w.res, cnt = k => res.filter(r => r.sit === k).length;
+  const prob = cnt('inv') + cnt('nf');
+  foot.textContent = prob ? `${prob} com pendência` : 'Todos ativos';
+  if (w.f !== 'todos' && w.f !== 'prob' && !cnt(w.f)) w.f = 'todos';
+  const vis = res.filter(r => w.f === 'todos' || (w.f === 'prob' ? r.sit !== 'ok' : r.sit === w.f))
+    .sort((a, b) => w.ordem === 'entrada' ? a.pos - b.pos : SIT[a.sit].ord - SIT[b.sit].ord || a.pos - b.pos);
+  const chip = (k, l, n, dot) => `<button class="chip" role="radio" aria-checked="${w.f === k}" data-act="f" data-f="${k}" ${n ? '' : 'disabled'}>${dot ? `<span class="dot" style="background:${dot}" aria-hidden="true"></span>` : ''}${l} <span class="num">${n}</span></button>`;
+  out.innerHTML = `<div class="sum" role="radiogroup" aria-label="Filtrar por situação">
+      ${chip('todos', 'Todos', res.length)}${chip('ok', 'Ativos', cnt('ok'), DOT.ok)}${chip('nf', 'Não encontrados', cnt('nf'), DOT.nf)}${chip('inv', 'Inválidos', cnt('inv'), DOT.inv)}</div>
+    <div class="tbl-wrap"><table>
+      <caption class="sr">Resultado da conferência: ${res.length} códigos, ${cnt('ok')} ativos, ${cnt('nf')} não encontrados, ${cnt('inv')} inválidos</caption>
+      <thead><tr><th scope="col" class="c-isin">Código ISIN</th><th scope="col">Emissor e espécie</th><th scope="col" class="c-sit">Situação</th></tr></thead>
+      <tbody data-fit>${vis.map(x => `<tr class="${flashCods?.has(x.cod) ? 'flash' : ''}">
+        <td class="t-isin">${esc(x.cod)}${x.n > 1 ? `<small>colado ${x.n} vezes</small>` : ''}</td>
+        <td class="t-em">${x.sit === 'ok' ? `${esc(x.r.nome)}<small>${esc(x.r.emissor)} · ${esc(x.r.especie)}${x.r.categoria === 'Renda Fixa' && x.r.numSerie !== '-' ? `, ${x.r.numEmissao}ª emissão, série ${x.r.numSerie}` : ''}</small>` : `<span class="why">${esc(x.why)}</span>`}</td>
+        <td><span class="badge ${x.sit}">${SIT[x.sit].l}</span></td></tr>`).join('')}</tbody></table></div>`;
+  fit(w);
+}
+
+/* para num item inteiro (linha da lista ou campo da ficha): o que não cabe vira "Mostrar mais" */
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  const list = body.querySelector('[data-fit]'); if (!list) return;
+  const fields = list.querySelectorAll('[data-item]').length > 0;
+  const items = fields ? [...list.querySelectorAll('[data-item]')] : [...list.children];
+  const groups = fields ? [...list.children] : [];
+  items.forEach(e => { e.hidden = false; }); groups.forEach(g => { g.hidden = false; });
+  const anchor = list.closest('.tbl-wrap') || list, tail = anchor.nextElementSibling; if (tail) tail.hidden = false;
+  if (w.showAll) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
+  const last = tail || items[items.length - 1];
+  if (!items.length || last.getBoundingClientRect().bottom <= limit) return;
+  if (tail) tail.hidden = true;
+  let cut = items.findIndex(it => it.getBoundingClientRect().bottom > limit - 36);
+  if (cut < 1) cut = 1;
+  const rest = items.slice(cut); if (!rest.length) return;
+  rest.forEach(it => { it.hidden = true; });
+  groups.forEach(g => { if (![...g.querySelectorAll('[data-item]')].some(i => !i.hidden)) g.hidden = true; });
+  const label = () => { const n = items.filter(i => i.hidden && !i.hasAttribute('data-head-only')).length; return `Mostrar mais ${n} ${fields ? (n > 1 ? 'campos' : 'campo') : (n > 1 ? 'ISINs' : 'ISIN')}`; };
+  anchor.insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all"></button>`);
+  const more = body.querySelector('.fit-more');
+  /* garante que nada fica cortado: esconde mais um item enquanto o botão não couber */
+  while (more.getBoundingClientRect().bottom > limit && cut > 1) { items[--cut].hidden = true; groups.forEach(g => { if (![...g.querySelectorAll('[data-item]')].some(i => !i.hidden)) g.hidden = true; }); }
+  /* um subtítulo de grupo nunca fica sozinho no fim */
+  const vis = items.filter(i => !i.hidden); if (vis.length > 1 && vis[vis.length - 1].hasAttribute('data-head-only')) vis[vis.length - 1].hidden = true;
+  more.textContent = label();
+}
+
+
+
+function configView(w) {
+  return `<form class="cfg" data-cfg><h3>Configurar widget</h3>
+    <div class="field"><span class="lbl">Título</span><input name="title" value="${esc(w.title)}"></div>
+    <fieldset class="checks"><legend>Ordem do resultado</legend>
+      <label><input type="radio" name="ordem" value="situacao" ${w.ordem === 'situacao' ? 'checked' : ''}> Pendências primeiro</label>
+      <label><input type="radio" name="ordem" value="entrada" ${w.ordem === 'entrada' ? 'checked' : ''}> Na ordem em que foram colados</label></fieldset>
+    <div class="cfg-actions"><button type="button" class="btn-text" data-act="cfg-cancel">Cancelar</button><button type="button" class="btn-outline" data-act="cfg-save">Salvar</button></div></form>`;
+}
+
+function run(w) {
+  const before = new Set((w.res || []).map(r => r.cod));
+  w.state = 'loading'; w.f = 'todos'; w.showAll = false; renderResult(w);
+  setTimeout(() => { w.state = 'normal'; w.res = parse(w.txt).map(confere); renderResult(w, new Set(w.res.map(r => r.cod).filter(c => !before.has(c)))); }, 700);
+}
+function onKey(w, e) {
+  if (e.key === 'Escape' && w.slot.querySelector('.menu.open')) { closeMenu(w); w.slot.querySelector('[data-act=menu]').focus(); return; }
+  if (e.target.matches('[data-txt]') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(w); }
+  if (e.target.matches('.chip') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    e.preventDefault(); const cs = [...w.slot.querySelectorAll('.chip:not(:disabled)')], i = cs.indexOf(e.target);
+    const n = cs[(i + (e.key === 'ArrowRight' ? 1 : -1) + cs.length) % cs.length]; n.click(); w.slot.querySelector(`.chip[data-f="${n.dataset.f}"]`)?.focus();
+  }
+}
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button').focus(); return; }
+  closeMenu(w);
+  if (act === 'run') run(w);
+  else if (act === 'clear') { w.txt = ''; w.res = null; w.f = 'todos'; renderBody(w); w.slot.querySelector('[data-txt]').focus(); }
+  else if (act === 'f') { w.f = b.dataset.f; w.showAll = false; renderResult(w); w.slot.querySelector(`.chip[data-f="${b.dataset.f}"]`)?.focus(); }
+  else if (act === 'all') { w.showAll = true; fit(w); }
+  else if (act === 'copyres') { const t = (w.res || []).map(x => [x.cod, SIT[x.sit].l, x.r ? x.r.nome : x.why].join('\t')).join('\n'); navigator.clipboard?.writeText('Código ISIN\tSituação\tEmissor ou motivo\n' + t).catch(() => {}); w.slot.querySelector('[data-foot]').textContent = 'Resultado copiado'; }
+  else if (act === 'refresh' || act === 'retry') { w.state = 'normal'; renderBody(w); run(w); }
+  else if (act === 'open') window.open(PAGE_URL, '_blank', 'noopener');
+  else if (act === 'config') { w.configuring = true; renderBody(w); w.slot.querySelector('[data-cfg] input')?.focus(); }
+  else if (act === 'cfg-cancel') { w.configuring = false; renderBody(w); }
+  else if (act === 'cfg-save') { const f = w.slot.querySelector('[data-cfg]'); w.title = f.title.value.trim() || w.title; w.ordem = f.querySelector('[name=ordem]:checked').value; w.configuring = false; render(w); }
+}
+function closeMenu(w) { const m = w.slot.querySelector('.menu'); if (m && m.classList.contains('open')) { m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); } }
+
+/* ───────────── Demonstração ───────────── */
+const colW = s => s * 100 + (s - 1) * 16;
+const main = document.getElementById('main');
+const span = document.getElementById('span'), out = document.getElementById('spanOut');
+const rowsIn = document.getElementById('rows'), rowsOut = document.getElementById('rowsOut');
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; }
+function setRows() { const r = +rowsIn.value; document.documentElement.style.setProperty('--rows', r); rowsOut.textContent = `${r} linhas · ${r * 80 - 16}px · mínimo ${rowsIn.min} linhas`; instances.forEach(fit); }
+span.addEventListener('input', setSpan); rowsIn.addEventListener('input', setRows); setSpan();
+createWidget(main);
+const panel = document.getElementById('panel');
+[[5, {}], [7, { filtro: 'ok' }], [12, { ordem: 'entrada' }]].forEach(([s, props]) => {
+  const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+  const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
+  const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
+  panel.append(slot); createWidget(holder, props); slot.append(tag);
+});
+setRows();
+
+const LIMPA = ['BRPETRACNPR6', 'BRVALEACNOR0', 'BRB3SAACNOR6'].map(fix).join(', ');
+function segBind(id, fn) { const g = document.getElementById(id); g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.v); }); }
+segBind('stateSeg', v => instances.forEach(w => {
+  w.configuring = false; w.showAll = false;
+  w.txt = v === 'empty' ? '' : v === 'clean' ? LIMPA : exemplo().join('\n');
+  w.res = w.txt ? parse(w.txt).map(confere) : null;
+  w.f = v === 'filtered' ? 'nf' : 'todos';
+  w.state = ['loading', 'error', 'stale'].includes(v) ? v : 'normal'; render(w);
+}));
+</script>
+</body>
+</html>
