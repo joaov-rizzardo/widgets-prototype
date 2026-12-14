@@ -45,6 +45,8 @@ O usuário é o **gestor de fundos** (ou o back-office da gestora). O uso prová
 A página vira **dois widgets independentes**, um por aba ativa. Cada um tem três propostas.
 A aba Visualizador do IMBARQ012 está desabilitada ("em breve") e fica de fora por enquanto.
 
+**Escolhida: Posição A · Busca de ativo.** A versão final está em [`entrega/widgets/consulta-posicoes.html`](../../entrega/widgets/consulta-posicoes.html) (guia em `entrega/devs.html#consulta-posicoes`). Na versão final, a **Custódia desceu para a grade dos blocos**: as cinco quantidades ficam lado a lado, no mesmo formato, com a Custódia primeiro e mais larga (3 casas decimais). Com isso o mínimo passou de 4 para **5 colunas** (em 4, os cinco blocos precisariam de ~480px e o card tem 414px úteis). Sem busca, a lista traz **todos os ativos do movimento, com os acompanhados (estrela) na frente**, em vez de só os acompanhados; na busca, os acompanhados também vêm primeiro. O menu ⋯ ficou só com **Novo upload** e **Exportar base completa** (CSV, XLSX, TXT). A versão final tem só cinco estados: **normal, carregando, vazio, erro e sem arquivo**. Saíram o estado Só IMBARQ006 (o upload do widget agora exige os dois arquivos do mesmo movimento) e o aviso de arquivo desatualizado.
+
 ### Widget 1 · Posição de Ativos (IMBARQ006 + IMBARQ012)
 
 | | Arquivo | Pergunta que responde | Tamanho mínimo |

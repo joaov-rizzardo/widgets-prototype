@@ -6,6 +6,7 @@ comportamento, os estados, a acessibilidade e como verificar. Leia o arquivo do 
 | Widget | Instruções | Protótipo de referência |
 |---|---|---|
 | Limites de Posições · Ativos acompanhados | [widgets/limites-posicoes.md](widgets/limites-posicoes.md) | [widgets/limites-posicoes.html](widgets/limites-posicoes.html) |
+| Consulta de Posições · Posição de Ativos | [widgets/consulta-posicoes.md](widgets/consulta-posicoes.md) | [widgets/consulta-posicoes.html](widgets/consulta-posicoes.html) |
 
 Os protótipos são HTML de referência com dados simulados. Reimplemente no stack do repositório de destino, sem
 copiar o código. Para ver um widget em qualquer largura e estado, abra `devs.html#<id>`.

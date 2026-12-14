@@ -31,6 +31,21 @@ window.CATALOGO = [
       { id: 'error',    rotulo: 'Erro' },
     ],
   },
+  {
+    id: 'consulta-posicoes',
+    titulo: 'Consulta de Posições · Posição de Ativos',
+    origem: { pagina: 'Consulta de Posições', url: 'https://areadogestor-cer.b3.com.br/home/consulta-posicoes' },
+    minCols: 5, minRows: 6,
+    defaultCols: 6, defaultRows: 8,
+    painel: { cols: 6, rows: 8 },
+    estados: [
+      { id: 'normal',   rotulo: 'Normal' },
+      { id: 'loading',  rotulo: 'Carregando' },
+      { id: 'empty',    rotulo: 'Vazio' },
+      { id: 'error',    rotulo: 'Erro' },
+      { id: 'none',     rotulo: 'Sem arquivo' },
+    ],
+  },
 ];
 
 /* Título exibido acima dos widgets na apresentação. */

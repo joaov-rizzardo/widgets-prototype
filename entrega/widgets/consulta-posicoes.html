@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de Posições · Posição de Ativos · Versão final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties   (versão final, a partir de widgets/consulta-posicoes/posicao-a-busca.html)
+  title:        string                          = "Consulta de Posições"
+  minCols:      5                               (largura mínima: 5 colunas = 564px; em 4 colunas os cinco blocos não cabem lado a lado)
+  minRows:      6                               (altura mínima: 6 linhas de 80px = 464px; o que não cabe vira "Mostrar mais")
+  colSpan:      5..12                           = 6
+  rows:         6..                             = 8
+  movimento:    "mais-recente"                  (fixo: abre no movimento mais recente; o seletor do widget troca entre os 5 dias úteis guardados)
+  acompanhados: string[] (tickers)              = ["PETR4","VALE3","ITUB4","ABEV3","BBAS3"]   (sugestão: a página não tem lista de acompanhados)
+  estados:      normal · loading · empty · error · none
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-ease-expressive: cubic-bezier(.05,.7,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 8;
+  /* tons derivados da paleta: realce de busca, hover de linha */
+  --hit: #cdeefa; --row-hover: #f1f5fa;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: var(--hit); color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 84ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 20px 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 240px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--gs-primary); border-radius: 18px; overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; padding: 0 12px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { font-size: 13.5px; line-height: 20px; max-width: 44ch; margin: 0; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); row-gap: calc(var(--gutter) + 22px); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter)); }
+.panel .slot { width: auto; height: auto; margin-top: 22px; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); }
+.wg-title .num { font-weight: 400; color: var(--gs-text); }
+.wg-sub { font-size: 12px; line-height: 16px; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; position: relative; display: flex; flex-direction: column; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; min-height: 32px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; line-height: 16px; text-align: right; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 6; min-width: 232px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 7px 14px; min-height: 34px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu button:disabled { color: var(--gs-text-muted); cursor: default; background: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+.menu-group { padding: 6px 14px 2px; font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.menu .fmt { padding-left: 40px; }
+
+.btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-fill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 18px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: var(--gs-primary); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.btn-fill:hover { background: #0052b8; }
+.btn-fill:disabled { background: var(--gs-bg-subtle); border-color: var(--gs-bg-subtle); color: var(--gs-text-muted); cursor: default; }
+.btn-text { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 0 4px; border-radius: 2px; text-decoration: none; white-space: nowrap; }
+.btn-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* faixa do movimento: data do movimento (select), geração, origem e o aviso do iMercado */
+.strip { display: grid; grid-template-columns: auto minmax(0, 1fr) 32px; align-items: center; column-gap: 12px; padding: 0 0 10px; position: relative; }
+.mov { position: relative; display: inline-flex; align-items: center; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); }
+.mov:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.mov-lbl { position: absolute; left: 10px; top: 3px; font-size: 10.5px; line-height: 13px; color: var(--gs-text); pointer-events: none; }
+.mov select { appearance: none; border: 0; background: transparent; height: 40px; padding: 14px 32px 0 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); cursor: pointer; border-radius: 3px 3px 0 0; }
+.mov select:focus { outline: none; }
+.mov svg { position: absolute; right: 8px; pointer-events: none; color: var(--gs-text-strong); }
+.strip-meta { font-size: 12px; line-height: 16px; }
+.strip-meta b { color: var(--gs-text-strong); font-weight: 700; }
+.strip .info { color: var(--gs-text); }
+.pop { position: absolute; right: 0; top: 44px; z-index: 5; width: min(320px, 100%); background: #2b3036; color: #fff; font-size: 12px; line-height: 17px; padding: 10px 12px; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,44,99,.18); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity var(--gs-dur-fast) var(--gs-ease), transform var(--gs-dur-fast) var(--gs-ease); }
+.strip:has(.info:hover) .pop, .strip:has(.info:focus-visible) .pop, .pop.open { opacity: 1; transform: none; }
+
+
+/* estados */
+.state-box { flex: 1; min-height: 180px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 32ch; }
+.state-box small { font-size: 12px; line-height: 16px; max-width: 34ch; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.fit-more { margin-top: 6px; align-self: flex-start; }
+
+/* upload (estado sem arquivo, só IMBARQ006 e novo upload) */
+.up { display: grid; gap: 12px; padding-top: 2px; }
+.up-head { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.up-badge { width: 40px; height: 40px; border-radius: 50%; background: #e8eef6; color: var(--gs-navy); display: grid; place-items: center; }
+.up-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--gs-navy); }
+.up-sub { margin: 2px 0 0; font-size: 13px; line-height: 18px; }
+.up-rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; line-height: 17px; }
+.up-rules b { color: var(--gs-text-strong); }
+.slots { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); }
+.drop { position: relative; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; column-gap: 10px; min-height: 60px; padding: 8px 10px; border: 2px dashed var(--gs-border); border-radius: 8px; cursor: pointer; transition: border-color var(--gs-dur-fast) var(--gs-ease), background var(--gs-dur-fast) var(--gs-ease); }
+.drop:hover, .drop.over { border-color: var(--gs-accent-soft); background: #f5fafe; }
+.drop:has(input:focus-visible) { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.drop > svg { color: var(--gs-primary); }
+.drop-txt { min-width: 0; display: grid; }
+.drop-name { font-size: 13.5px; line-height: 19px; font-weight: 700; color: var(--gs-text-strong); }
+.drop-hint { font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.drop.has { border-style: solid; border-color: var(--gs-border); background: var(--gs-bg-subtle); cursor: default; }
+.drop.has > svg { color: var(--gs-navy); }
+.drop.bad { border-color: var(--gs-danger); }
+.drop.bad .drop-hint { color: var(--gs-danger); }
+.drop .icon-btn { position: relative; z-index: 1; }
+.up-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.up-actions .why { margin-right: auto; font-size: 12px; line-height: 16px; }
+
+/* busca (ticker ou ISIN) */
+.find { padding: 0 0 4px; }
+.search { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent); transition: box-shadow var(--gs-dur-fast) var(--gs-ease); }
+.search:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.search > svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--gs-accent); pointer-events: none; }
+.search input { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 0 40px 0 12px; font-size: 14px; color: var(--gs-text-strong); border-radius: 3px 3px 0 0; }
+.search input::placeholder { color: #737b86; }
+.search input:focus { outline: none; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search .clear { position: absolute; right: 34px; top: 6px; }
+.find-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 16px; padding: 8px 0 2px; }
+.find-meta b { color: var(--gs-text-strong); }
+
+mark { background: var(--hit); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px var(--hit); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ───────────── Proposta A: busca + ficha do ativo ───────────── */
+.pos-list { list-style: none; margin: 0; padding: 0; }
+.pos { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; padding: 10px 0 12px; border-bottom: 1px solid var(--gs-border); }
+.pos-list li:last-child.pos { border-bottom-color: transparent; }
+.pos-id { flex: 1 1 140px; min-width: 0; }
+.tk { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--gs-ink); }
+.em { font-size: 12px; line-height: 16px; margin-left: 6px; }
+.isin { display: block; font-size: 12px; line-height: 16px; letter-spacing: .3px; }
+.pos-flow dt { font-size: 10.5px; line-height: 14px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.pin { color: #9aa1ab; margin-left: -6px; }
+.pin[aria-pressed=true] { color: var(--gs-primary); }
+.pin:hover { color: var(--gs-primary); }
+/* os cinco blocos na mesma grade; a custódia (3 casas decimais) é a primeira e a mais larga */
+.pos-flow { flex: 1 1 480px; display: grid; grid-template-columns: minmax(max-content, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.pos-flow div { background: var(--gs-bg-subtle); border-radius: 4px; padding: 5px 8px 4px; text-align: right; min-width: 0; }
+.pos-flow .cust dd { color: var(--gs-ink); }
+.pos-flow dt { cursor: help; }
+.pos-flow dd { margin: 0; font-size: 13.5px; line-height: 20px; font-weight: 700; color: var(--gs-text-strong); white-space: nowrap; }
+.pos-flow dd.nil { font-weight: 400; color: #8a919b; }
+
+@container wg (width >= 680px) { .tk { font-size: 16px; } .pos-flow { gap: 8px; } }
+</style>
+</head>
+<body>
+
+<header class="app-top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3h3M4 3v20M4 23h3M22 3h-3M22 3v20M22 23h-3" stroke="#fff" stroke-width="2" fill="none"/><text x="13" y="17.5" text-anchor="middle" fill="#fff" font-family="Mulish" font-weight="700" font-size="12">B</text></svg><b>Área do Gestor</b><span>Versão final</span></header>
+
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#consulta-posicoes">Entrega</a> › Consulta de Posições</div>
+  <h1>Consulta de Posições · Posição de Ativos</h1>
+  <p>Responde “quanto tenho deste ativo?” para a conciliação do dia. Busque pelo ticker ou ISIN e veja as cinco quantidades do ativo, lado a lado e no mesmo formato: custódia, comprado, vendido, doado e tomado. A lista traz todos os ativos do movimento, com os marcados com a estrela na frente. Se ainda não houver arquivo, o widget recebe o upload do IMBARQ006 e do IMBARQ012. É o mesmo layout da largura mínima (5 colunas × 6 linhas) até 12 colunas. Versão final, a partir da proposta A.</p>
+</section>
+
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="5" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <label class="ctl"><span class="ctl-lbl">Altura no grid</span>
+    <input type="range" id="rows" min="6" max="11" value="8" aria-describedby="rowsOut">
+    <output id="rowsOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span><div class="seg" id="stateSeg"></div></div>
+  <p class="demo-note">As posições são sintéticas, na forma da página (ambiente CER). O upload é simulado: escolha qualquer .txt ou .zip.</p>
+</div>
+
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>Na largura mínima (5 colunas), com 7 colunas (buscando “PETR”) e com 12 colunas, todos com a mesma altura. A estrutura é a mesma em todos.</p>
+  <div class="panel" id="panel"></div>
+</section>
+
+<script>
+const DEFAULT_PINS = ['PETR4', 'VALE3', 'ITUB4', 'ABEV3', 'BBAS3'];
+
+const P = {
+  title: 'Consulta de Posições', sub: 'Posição de Ativos · IMBARQ006 + IMBARQ012',
+  minCols: 5, minRows: 6, defaultCols: 6, defaultRows: 8,
+  exportLabel: 'Exportar base completa',
+  upSub: 'Envie os arquivos do movimento para consultar aqui a posição dos seus ativos.',
+  states: [['normal', 'Normal'], ['loading', 'Carregando'], ['empty', 'Vazio'], ['error', 'Erro'], ['none', 'Sem arquivo']],
+  compare: [{}, { q: 'PETR' }, {}],
+  moreLabel: n => n > 1 ? `${n} ativos` : '1 ativo',
+  init(w, props) { w.q = props.q || ''; w.pins = props.pins || [...DEFAULT_PINS]; },
+  footMeta: w => `${plural(posicoes(movIdx(w)).length, 'ativo', 'ativos')} no movimento`,
+  demoState(w, v) { w.q = v === 'empty' ? 'XPTO3' : ''; },
+
+  body(w) {
+    return `<div class="find" role="search">
+      <div class="search"><input type="search" data-q value="${esc(w.q)}" placeholder="Buscar por ticker ou ISIN" aria-label="Buscar ativo por ticker, ISIN ou emissor" aria-controls="${w.id}-l" autocomplete="off" spellcheck="false">${I.search}</div>
+      <div class="find-meta"><span data-count role="status" aria-live="polite"></span></div></div>
+      <div data-list></div>`;
+  },
+  after(w) { renderList(w); },
+  skeleton() {
+    return `<div aria-hidden="true"><div class="sk" style="height:44px;margin-bottom:12px"></div>${[0, 1, 2].map(i => `<div class="pos"><div style="display:grid;gap:6px;flex:1"><div class="sk" style="height:14px;width:${[44, 52, 38][i]}%"></div><div class="sk" style="height:10px;width:${[30, 34, 28][i]}%"></div></div><div class="pos-flow">${'<div class="sk" style="height:40px"></div>'.repeat(5)}</div></div>`).join('')}</div>`;
+  },
+  onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; w.showAll = false; renderList(w); } },
+  onKey(w, e) { if (e.key === 'Escape' && e.target.matches('[data-q]') && w.q) { e.preventDefault(); w.q = ''; renderList(w); } },
+  onClick(w, act, b) {
+    if (act === 'clear') { w.q = ''; w.showAll = false; renderList(w); w.slot.querySelector('[data-q]')?.focus(); return true; }
+    if (act === 'pin') {
+      const t = b.dataset.t; w.pins = w.pins.includes(t) ? w.pins.filter(x => x !== t) : [...w.pins, t];
+      renderList(w); w.slot.querySelector(`.pin[data-t="${t}"]`)?.focus(); return true;
+    }
+  },
+};
+
+function renderList(w) {
+  const host = w.slot.querySelector('[data-list]'); if (!host) return;
+  const input = w.slot.querySelector('[data-q]'), clr = w.slot.querySelector('.clear');
+  if (w.q && !clr) input.insertAdjacentHTML('afterend', `<button class="icon-btn clear" data-act="clear" aria-label="Limpar busca">${I.x}</button>`);
+  if (!w.q && clr) clr.remove();
+  const rows = posicoes(movIdx(w)), q = w.q.trim(), count = w.slot.querySelector('[data-count]');
+  /* todos os ativos (ou os da busca), com os acompanhados na frente; dentro de cada grupo, a ordem da busca ou A–Z */
+  const base = q ? find(rows, q) : [...rows].sort((a, b) => a.ticker.localeCompare(b.ticker, 'pt-BR'));
+  const list = [...base.filter(r => w.pins.includes(r.ticker)), ...base.filter(r => !w.pins.includes(r.ticker))];
+  const nPin = list.filter(r => w.pins.includes(r.ticker)).length;
+  count.innerHTML = (q ? `<b class="num">${list.length}</b> de ${plural(rows.length, 'ativo', 'ativos')}` : `<b class="num">${plural(rows.length, 'ativo', 'ativos')}</b>`)
+    + (nPin ? ` · ${nPin} ${nPin === 1 ? 'acompanhado' : 'acompanhados'} na frente` : '');
+  if (q && !list.length) {
+    host.innerHTML = `<div class="state-box">${I.empty}<p>Nenhum ativo encontrado para “${esc(q)}” no movimento de ${movAtual(w).mov}.</p><small>Busque pelo ticker (ex.: PETR4) ou pelo ISIN (ex.: BRPETRACNPR6).</small><button class="btn-outline" data-act="clear">${I.x} Limpar busca</button></div>`;
+    fit(w); return;
+  }
+  host.innerHTML = `<ul class="pos-list" id="${w.id}-l" data-fit aria-label="${q ? 'Resultados da busca' : 'Ativos do movimento'}, acompanhados primeiro">${list.map(r => {
+    const on = w.pins.includes(r.ticker);
+    return `<li class="pos" data-item>
+      <button class="icon-btn pin" data-act="pin" data-t="${r.ticker}" aria-pressed="${on}" aria-label="${on ? 'Deixar de acompanhar' : 'Acompanhar'} ${r.ticker}">${on ? I.starOn : I.star}</button>
+        <div class="pos-id"><span class="tk">${hl(r.ticker, q)}</span><span class="em">${r.emissor ? hl(r.emissor, q) : '—'}</span><span class="isin">${hl(r.isin, q)}</span></div>
+      <dl class="pos-flow">${SIT.map(s => `<div${s.k === 'custodia' ? ' class="cust"' : ''}><dt title="${esc(s.def)}">${s.nome}</dt><dd class="num ${r[s.k] == null ? 'nil' : ''}">${fq(r[s.k], s.k)}</dd></div>`).join('')}</dl>
+    </li>`; }).join('')}</ul>`;
+  fit(w);
+}
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const sv = (d, s = 18, w = 1.5) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  pos: sv('<path d="M7 3.5h7l4 4v13H7Z"/><path d="M14 3.5v4h4"/><path d="M10 17.5v-3M12.5 17.5v-5M15 17.5v-2"/>'),
+  rec: sv('<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M9 9v11"/>'),
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 16),
+  x: sv('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
+  arrow: sv('<path d="M5 12h14M13 6l6 6-6 6"/>', 14, 1.8),
+  chev: sv('<path d="m7 10 5 5 5-5"/>', 16, 1.6),
+  right: sv('<path d="m9 6 6 6-6 6"/>', 16, 1.6),
+  info: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.4"/>', 18, 1.5),
+  upload: sv('<path d="M7 3.5h7l4 4v13H7Z"/><path d="M14 3.5v4h4M12.5 17.5v-6M10 14l2.5-2.5L15 14"/>', 22, 1.5),
+  file: sv('<path d="M7 3.5h7l4 4v13H7Z"/><path d="M14 3.5v4h4M9.5 13h6M9.5 16.5h4"/>', 22, 1.5),
+  plus: sv('<path d="M12 5v14M5 12h14"/>', 16, 1.7),
+  down: sv('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>', 16),
+  refresh: sv('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>', 16),
+  star: sv('<path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/>', 18, 1.5),
+  starOn: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/></svg>',
+  empty: sv('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>', 40, 1.2),
+  error: sv('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
+  inbox: sv('<path d="M4 13.5 6.5 5h11l2.5 8.5V19H4Z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>', 40, 1.2),
+};
+
+/* ───────────── Dados (sintéticos, na forma da página /home/consulta-posicoes do ambiente CER) ───────────── */
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/consulta-posicoes';
+const AVISO_IMERCADO = 'O arquivo considera apenas as contas que foram previamente solicitadas e aprovadas no iMercado. Caso alguma conta não esteja refletida no arquivo, verifique se o processo de solicitação e aprovação foi concluído no sistema.';
+const RETENCAO = 'Os dados serão mantidos pelos últimos 5 dias úteis. Registros mais antigos serão removidos automaticamente.';
+/* hoje = 09/12/2026 (quarta); o movimento esperado é o do dia útil anterior */
+const MOVS = [
+  { mov: '08/12/2026', ger: '09/12/2026' }, { mov: '07/12/2026', ger: '08/12/2026' }, { mov: '04/12/2026', ger: '07/12/2026' },
+  { mov: '03/12/2026', ger: '04/12/2026' }, { mov: '02/12/2026', ger: '03/12/2026' },
+];
+const META = { usuario: '0000935', origem: 'BVMF' };
+/* textos dos ⓘ das colunas da página, sem alteração */
+const SIT = [
+  { k: 'custodia', nome: 'Custódia', def: 'Quantidade registrada em custódia (contempla os ativos registrados em todas as suas carteiras).' },
+  { k: 'comprado', nome: 'Comprado', def: 'Quantidade comprada dentro da janela de liquidação (o ativo está em fluxo de liquidação).' },
+  { k: 'vendido', nome: 'Vendido', def: 'Quantidade vendida dentro da janela de liquidação.' },
+  { k: 'doado', nome: 'Doado', def: 'Quantidade com contrato de empréstimo do lado doador.' },
+  { k: 'tomado', nome: 'Tomado', def: 'Quantidade com contrato de empréstimo do lado tomador.' },
+];
+/* ticker, ISIN, emissor, custódia, comprado, vendido, doado, tomado (null = sem posição, exibido como —) */
+const _ = null;
+const BASE = [
+  ['AAPL34', 'BRAAPLBDR004', _, _, _, 900, _, _],
+  ['ABCB4', 'BRABCBACNPR4', 'ABC BRASIL', 1978400, 1000, 1000, 28020, 17936],
+  ['ABEV3', 'BRABEVACNOR1', 'AMBEV S/A', 508100.1, 7900, 82600, 3964, 3519],
+  ['AFLT3', 'BRAFLTACNOR1', _, _, _, _, 108, _],
+  ['AGRO3', 'BRAGROACNOR7', _, _, _, _, 250, 150],
+  ['AGRU-DEB21', 'BRAGRUDBS048', 'GRUAIRPORT', 30, _, _, _, _],
+  ['ALOS3', 'BRALOSACNOR5', 'ALOS', 177, _, _, _, _],
+  ['AZUL4', 'BRAZULACNPR4', 'AZUL', 84250, _, 2300, _, _],
+  ['B3SA3', 'BRB3SAACNOR6', 'B3', 1400, 300, 300, _, _],
+  ['BBAS3', 'BRBBASACNOR3', 'BRASIL', 245300, 4600, 5400, _, 100],
+  ['BBDC4', 'BRBBDCACNPR8', 'BRADESCO', 134500, _, _, 12000, _],
+  ['BBSE3', 'BRBBSEACNOR5', 'BBSEGURIDADE', 98000, 40714, 77007, _, _],
+  ['BOVA11', 'BRBOVACTF003', 'ISHARES BOVA', 35000, 2000, _, _, _],
+  ['BPAC11', 'BRBPACCDAM19', 'BTGP BANCO', 61200, 1500, _, _, _],
+  ['BRFS3', 'BRBRFSACNOR8', 'BRF SA', 1005968.388, _, _, _, _],
+  ['CMIG4', 'BRCMIGACNPR3', 'CEMIG', 320000, _, 8000, 15000, _],
+  ['CPLE6', 'BRCPLEACNPB9', 'COPEL', 150400, _, _, _, 4200],
+  ['CSNA3', 'BRCSNAACNOR6', 'SID NACIONAL', 72300, _, _, 9800, _],
+  ['CYRE3', 'BRCYREACNOR6', 'CYRELA REALT', 45100, 2100, _, _, _],
+  ['ELET3', 'BRELETACNOR6', 'ELETROBRAS', 88900, _, _, _, _],
+  ['EMBR3', 'BREMBRACNOR4', 'EMBRAER', 39750, 600, 1200, _, _],
+  ['EQTL3', 'BREQTLACNOR0', 'EQUATORIAL', 112000, _, _, 6400, _],
+  ['GGBR4', 'BRGGBRACNPR8', 'GERDAU', 203400, _, 3000, 21000, _],
+  ['HAPV3', 'BRHAPVACNOR4', 'HAPVIDA', 870000, 25000, _, _, _],
+  ['ITSA4', 'BRITSAACNPR7', 'ITAUSA', 1250000, _, _, 50000, _],
+  ['ITUB4', 'BRITUBACNPR1', 'ITAUUNIBANCO', 412650, 9800, 12300, 18000, 2500],
+  ['KLBN11', 'BRKLBNCDAM18', 'KLABIN S/A', 96000, _, _, _, _],
+  ['LREN3', 'BRLRENACNOR1', 'LOJAS RENNER', 58300, _, 1100, _, _],
+  ['MGLU3', 'BRMGLUACNOR2', 'MAGAZ LUIZA', 302000, _, _, _, 30000],
+  ['MULT3', 'BRMULTACNOR5', 'MULTIPLAN', 27400, _, _, _, _],
+  ['PETR3', 'BRPETRACNOR9', 'PETROBRAS', 156000, _, _, _, _],
+  ['PETR4', 'BRPETRACNPR6', 'PETROBRAS', 1320500, 15000, 22400, 64000, 8000],
+  ['PRIO3', 'BRPRIOACNOR1', 'PETRORIO', 74800, 3200, _, _, _],
+  ['RADL3', 'BRRADLACNOR0', 'RAIADROGASIL', 66500, _, _, 4500, _],
+  ['RAIL3', 'BRRAILACNOR9', 'RUMO S.A.', 143000, _, _, _, _],
+  ['RDOR3', 'BRRDORACNOR8', 'REDE D OR', 52000, _, 800, _, _],
+  ['RENT3', 'BRRENTACNOR4', 'LOCALIZA', 91300, _, _, 7700, _],
+  ['SANB11', 'BRSANBCDAM13', 'SANTANDER BR', 38000, _, _, _, _],
+  ['SBSP3', 'BRSBSPACNOR5', 'SABESP', 47600, 1300, _, _, _],
+  ['SUZB3', 'BRSUZBACNOR0', 'SUZANO S.A.', 81200, _, _, _, 2000],
+  ['TAEE11', 'BRTAEECDAM10', 'TAESA', 129000, _, _, _, _],
+  ['TIMS3', 'BRTIMSACNOR5', 'TIM', 98700, _, _, _, _],
+  ['UGPA3', 'BRUGPAACNOR8', 'ULTRAPAR', 115000, _, 4100, _, _],
+  ['USIM5', 'BRUSIMACNPA6', 'USIMINAS', 260000, _, _, 30000, _],
+  ['VALE3', 'BRVALEACNOR0', 'VALE', 984200.5, 12000, 18500, 52000, 6000],
+  ['VIVT3', 'BRVIVTACNOR0', 'TELEF BRASIL', 44100, _, _, _, _],
+  ['WEGE3', 'BRWEGEACNOR0', 'WEG', 203750, 2500, _, 9000, _],
+];
+/* cada movimento tem a sua foto: liquidação muda de um dia para o outro, custódia e empréstimo mudam pouco */
+function posicoes(mi) {
+  return BASE.map(([ticker, isin, emissor, custodia, comprado, vendido, doado, tomado], i) => {
+    if (!mi) return { ticker, isin, emissor, custodia, comprado, vendido, doado, tomado };
+    const k = (i * 7 + mi * 3) % 5, f = v => v == null ? v : Math.max(100, Math.round(v * (1 + (k - 2) * .08) / 100) * 100);
+    return { ticker, isin, emissor,
+      custodia: custodia == null ? null : Math.round(custodia * (1 + (k - 2) * .004) * 1000) / 1000,
+      comprado: k === 0 ? null : f(comprado), vendido: k === 4 ? null : f(vendido), doado: f(doado), tomado: f(tomado) };
+  });
+}
+/* IMBARQ006: tipos de registro presentes no arquivo (rótulos e volumes observados na página) */
+const TIPOS = [
+  ['01', 'Derivativos fungíveis', 434], ['02', 'Mercado à vista', 326], ['03', 'Entrega física', 1], ['04', 'Recompra', 2187],
+  ['05', 'Derivativos não fungíveis', 207], ['06', 'Empréstimos de ativos', 5417], ['14', 'Liquidações e renovações', 5],
+  ['15', 'Liquidações antecipadas', 1], ['16', 'Instruções liquidadas', 110], ['17', 'Instruções a liquidar', 62],
+  ['22', 'Subscrições', 52], ['23', 'Eventos em dinheiro', 674], ['24', 'Eventos em ações', 474], ['32', 'Saldo de ativos', 4],
+  ['33', 'Compromissada de TPF', 1], ['34', 'Saldo de EFT RF - empréstimo', 1],
+];
+function tipos(mi) { return TIPOS.map(([cod, nome, n], i) => ({ cod, nome, n: !mi || n < 10 ? n : Math.round(n * (1 + (((i * 5 + mi * 2) % 7) - 3) * .03)) })); }
+
+/* ───────────── Formatação ───────────── */
+const nfQ = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const nfC = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const fq = (v, k) => v == null ? '—' : k === 'custodia' ? nfC.format(v) : nfQ.format(v);
+const plural = (n, um, varios) => `${nfQ.format(n)} ${n === 1 ? um : varios}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const kb = b => b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+
+/* ───────────── Busca ───────────── */
+/* busca: ticker e ISIN em qualquer posição, emissor no início de palavra */
+function find(rows, q) {
+  const Q = fold(q.trim()); if (!Q) return [];
+  const word = s => s && (' ' + fold(s)).includes(' ' + Q);
+  return rows.map(r => {
+    const t = fold(r.ticker), s = t.startsWith(Q) ? 3 : t.includes(Q) ? 2 : fold(r.isin).includes(Q) || word(r.emissor) ? 1 : 0;
+    return { r, s };
+  }).filter(x => x.s).sort((a, b) => b.s - a.s || a.r.ticker.localeCompare(b.r.ticker, 'pt-BR')).map(x => x.r);
+}
+function hl(text, q) {
+  if (!text) return '';
+  const Q = fold(q.trim()), i = Q ? fold(text).indexOf(Q) : -1;
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + Q.length)) + '</mark>' + esc(text.slice(i + Q.length));
+}
+
+/* ───────────── Widget (estrutura comum às propostas) ───────────── */
+let uid = 0;
+const instances = [];
+function createWidget(slot, props = {}) {
+  const w = { id: 'w' + (++uid), slot, state: props.state || 'normal', title: props.title || P.title, mov: 0, showAll: false,
+    uploading: false, files: { a: null, b: null } };
+  P.init(w, props);
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('change', e => onChange(w, e));
+  slot.addEventListener('input', e => P.onInput && P.onInput(w, e));
+  slot.addEventListener('keydown', e => onKey(w, e));
+  slot.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d && !d.classList.contains('has')) { e.preventDefault(); d.classList.add('over'); } });
+  slot.addEventListener('dragleave', e => { const d = e.target.closest('[data-drop]'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
+  slot.addEventListener('drop', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); pickFile(w, d.dataset.drop, e.dataTransfer.files[0]); } });
+  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) closeMenu(w); });
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+const movAtual = w => MOVS[w.mov];
+const movIdx = w => MOVS.indexOf(movAtual(w));
+const hasData = w => ['normal', 'empty'].includes(w.state);
+
+function render(w) {
+  const busy = w.state === 'loading';
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${P.icon || I.pos}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}${hasData(w) && P.titleCount ? ` <span class="num">(${P.titleCount(w)})</span>` : ''}</h2>
+        <div class="wg-sub">${P.sub}</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${esc(w.title)}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">
+      <button role="menuitem" data-act="new-upload">${I.plus} Novo upload</button>
+      <div class="menu-group" role="presentation">${P.exportLabel}</div>
+      ${['CSV', 'XLSX', 'TXT'].map(f => `<button role="menuitem" class="fmt" data-act="export" data-f="${f}" ${hasData(w) ? '' : 'disabled'}>${f}</button>`).join('')}
+    </div>
+    <div class="wg-body"></div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num" data-foot>${hasData(w) && !w.uploading ? P.footMeta(w) : ''}</span>
+    </footer>
+  </section>`;
+  renderBody(w);
+}
+
+function renderBody(w) {
+  const body = w.slot.querySelector('.wg-body');
+  let html;
+  if (w.state === 'loading') html = `<div class="strip" aria-hidden="true"><div class="sk" style="width:150px;height:40px"></div><div class="sk" style="width:120px;height:12px"></div></div>${P.skeleton(w)}<span class="sr" role="status">Carregando posições…</span>`;
+  else if (w.state === 'error') html = `<div class="state-box">${I.error}<p>Não foi possível carregar o arquivo do movimento.</p><small>O serviço de consulta não respondeu. Os arquivos enviados continuam guardados.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else if (w.state === 'none') html = uploadView(w, 'none');
+  else if (w.uploading) html = uploadView(w, 'new');
+  else html = strip(w) + P.body(w);
+  body.innerHTML = html;
+  P.after && P.after(w);
+  fit(w);
+}
+
+function strip(w) {
+  const m = movAtual(w);
+  return `<div class="strip">
+    <label class="mov"><span class="mov-lbl">Data do movimento</span>
+      <select data-mov aria-label="Data do movimento">${MOVS.map((x, i) => `<option value="${i}" ${i === w.mov ? 'selected' : ''}>${x.mov}</option>`).join('')}</select>${I.chev}</label>
+    <span class="strip-meta num">Gerado em <b>${m.ger}</b> · ${META.origem}</span>
+    <button class="icon-btn info" data-act="aviso" aria-label="Contas consideradas no arquivo" aria-describedby="${w.id}-pop">${I.info}</button>
+    <span class="pop" id="${w.id}-pop" role="tooltip">${AVISO_IMERCADO}</span>
+  </div>`;
+}
+
+/* upload: os mesmos dois arquivos da página, um por campo, .txt ou .zip */
+function uploadView(w, mode) {
+  const f = w.files;
+  const head = {
+    none: ['Nenhum arquivo enviado', P.upSub],
+    new: ['Novo upload', 'Envie os arquivos de outro movimento. Os dados ficam disponíveis por 5 dias úteis.'],
+  }[mode];
+  const slot = (k, nome) => {
+    const file = f[k];
+    if (file && !file.bad) return `<div class="drop has">${I.file}<span class="drop-txt"><span class="drop-name">${nome}</span><span class="drop-hint num">${esc(file.name)} · ${kb(file.size)}</span></span>
+      <button class="icon-btn" data-act="unpick" data-k="${k}" aria-label="Remover ${esc(file.name)}">${I.x}</button></div>`;
+    return `<label class="drop ${file && file.bad ? 'bad' : ''}" data-drop="${k}">${I.upload}<span class="drop-txt"><span class="drop-name">${nome}</span>
+      <span class="drop-hint" id="${w.id}-h${k}">${file && file.bad ? `“${esc(file.name)}” não é .txt nem .zip.` : 'Arraste ou clique · .txt ou .zip'}</span></span>
+      <input class="sr" type="file" accept=".txt,.zip" data-file="${k}" aria-describedby="${w.id}-h${k}"></label>`;
+  };
+  /* a posição de ativos precisa dos dois arquivos do mesmo movimento */
+  const okA = f.a && !f.a.bad, okB = f.b && !f.b.bad, can = okA && okB;
+  const why = can || (!okA && !okB) ? '' : okB ? 'O IMBARQ012 só é aceito junto com o IMBARQ006.' : 'Envie também o IMBARQ012 do mesmo movimento.';
+  return `<div class="up">
+    <div class="up-head"><span class="up-badge">${I.upload}</span><div><p class="up-title">${head[0]}</p><p class="up-sub">${head[1]}</p></div></div>
+    <ul class="up-rules"><li><b>Posição de Ativos:</b> IMBARQ006 + IMBARQ012, do mesmo movimento</li></ul>
+    <div class="slots">${slot('a', 'Arquivo IMBARQ006')}${slot('b', 'Arquivo IMBARQ012')}</div>
+    <div class="up-actions"><span class="why" role="status">${why}</span>
+      ${mode === 'new' ? '<button class="btn-text" data-act="up-cancel">Cancelar</button>' : ''}
+      <button class="btn-fill" data-act="send" ${can ? '' : 'disabled'}>Enviar</button></div>
+  </div>`;
+}
+function pickFile(w, k, file) {
+  if (!file) return;
+  w.files[k] = { name: file.name, size: file.size, bad: !/\.(txt|zip)$/i.test(file.name) };
+  renderBody(w);
+  w.slot.querySelector(w.files[k].bad ? `[data-file="${k}"]` : `[data-act=unpick][data-k="${k}"]`)?.focus();
+}
+
+/* o que não cabe na altura para num item inteiro e vira "Mostrar mais N …" */
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  const list = body.querySelector('[data-fit]'); if (!list) return;
+  const items = [...list.querySelectorAll('[data-item]')];
+  items.forEach(e => { e.hidden = false; });
+  if (w.showAll || !items.length) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
+  if (items[items.length - 1].getBoundingClientRect().bottom <= limit) return;
+  const cut = Math.max(1, items.findIndex(it => it.getBoundingClientRect().bottom > limit - 40));
+  const rest = items.slice(cut); rest.forEach(it => { it.hidden = true; });
+  list.insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all">Mostrar mais ${P.moreLabel(rest.length)}</button>`);
+}
+
+function onChange(w, e) {
+  if (e.target.matches('[data-mov]')) { w.mov = +e.target.value; w.showAll = false; render(w); w.slot.querySelector('[data-mov]')?.focus(); return; }
+  if (e.target.matches('[data-file]')) { pickFile(w, e.target.dataset.file, e.target.files[0]); return; }
+  P.onChange && P.onChange(w, e);
+}
+function onKey(w, e) {
+  if (e.key === 'Escape' && w.slot.querySelector('.menu.open')) { closeMenu(w); w.slot.querySelector('[data-act=menu]').focus(); return; }
+  if (e.key === 'Escape' && w.slot.querySelector('.pop.open')) { w.slot.querySelector('.pop').classList.remove('open'); return; }
+  P.onKey && P.onKey(w, e);
+}
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button').focus(); return; }
+  closeMenu(w);
+  if (act === 'aviso') { w.slot.querySelector('.pop').classList.toggle('open'); return; }
+  if (P.onClick && P.onClick(w, act, b, e)) return;
+  if (act === 'all') { w.showAll = true; fit(w); }
+  else if (act === 'new-upload') { w.files = { a: null, b: null }; if (hasData(w)) { w.uploading = true; render(w); } else { w.state = 'none'; render(w); } w.slot.querySelector('[data-file]')?.focus(); }
+  else if (act === 'up-cancel') { w.uploading = false; render(w); }
+  else if (act === 'unpick') { w.files[b.dataset.k] = null; renderBody(w); w.slot.querySelector(`[data-file="${b.dataset.k}"]`)?.focus(); }
+  else if (act === 'send') {
+    w.uploading = false; w.files = { a: null, b: null }; w.mov = 0; load(w, 'normal');
+  }
+  else if (act === 'export') { const s = w.slot.querySelector('[data-foot]'); if (s) s.textContent = `Exportando ${b.dataset.f}…`; setTimeout(() => { if (s.isConnected) s.innerHTML = P.footMeta(w); }, 1400); }
+  else if (act === 'retry') load(w, w.state === 'error' || w.state === 'loading' ? 'normal' : w.state);
+}
+function closeMenu(w) { const m = w.slot.querySelector('.menu'); if (m && m.classList.contains('open')) { m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); } }
+function load(w, then = 'normal') { w.state = 'loading'; render(w); setTimeout(() => { w.state = then; w.showAll = false; render(w); }, 900); }
+
+/* ───────────── Demonstração ───────────── */
+const colW = s => s * 100 + (s - 1) * 16;
+const main = document.getElementById('main');
+const span = document.getElementById('span'), out = document.getElementById('spanOut');
+const rowsIn = document.getElementById('rows'), rowsOut = document.getElementById('rowsOut');
+span.min = P.minCols; span.value = P.defaultCols; rowsIn.min = P.minRows; rowsIn.value = P.defaultRows;
+function setSpan() { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${P.minCols} colunas`; }
+function setRows() { const r = +rowsIn.value; document.documentElement.style.setProperty('--rows', r); rowsOut.textContent = `${r} linhas · ${r * 80 - 16}px · mínimo ${P.minRows} linhas`; instances.forEach(fit); }
+span.addEventListener('input', setSpan); rowsIn.addEventListener('input', setRows); setSpan();
+createWidget(main);
+
+const panel = document.getElementById('panel');
+[[P.minCols, P.compare[0]], [P.minCols >= 7 ? 9 : 7, P.compare[1]], [12, P.compare[2]]].forEach(([s, props]) => {
+  const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+  const holder = document.createElement('div'); holder.style.cssText = 'height:100%'; slot.append(holder);
+  const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas${s === P.minCols ? ' (mínimo)' : ''}`;
+  panel.append(slot); createWidget(holder, props || {}); slot.append(tag);
+});
+setRows();
+/* a altura das linhas muda quando a Mulish termina de carregar: refaz o corte em item inteiro */
+if (document.fonts) { document.fonts.ready.then(() => instances.forEach(fit)); document.fonts.addEventListener('loadingdone', () => instances.forEach(fit)); }
+
+const seg = document.getElementById('stateSeg');
+seg.innerHTML = P.states.map(([v, l], i) => `<button type="button" data-v="${v}" aria-pressed="${i === 0}">${l}</button>`).join('');
+seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); instances.forEach(w => {
+  w.uploading = false; w.showAll = false; w.mov = 0; w.files = { a: null, b: null };
+  w.state = ['loading', 'error', 'none'].includes(b.dataset.v) ? b.dataset.v : 'normal';
+  P.demoState(w, b.dataset.v); render(w);
+}); });
+</script>
+<script src="../embed.js"></script>
+</body>
+</html>
