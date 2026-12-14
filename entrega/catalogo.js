@@ -46,6 +46,21 @@ window.CATALOGO = [
       { id: 'none',     rotulo: 'Sem arquivo' },
     ],
   },
+  {
+    id: 'eventos-corporativos',
+    titulo: 'Eventos Corporativos · Tabela por Data Ex',
+    origem: { pagina: 'Eventos Corporativos', url: 'https://areadogestor-cer.b3.com.br/home/eventos-corporativos' },
+    minCols: 6, minRows: 7,
+    defaultCols: 7, defaultRows: 7,
+    painel: { cols: 12, rows: 7 },
+    estados: [
+      { id: 'normal',   rotulo: 'Normal' },
+      { id: 'loading',  rotulo: 'Carregando' },
+      { id: 'empty',    rotulo: 'Vazio' },
+      { id: 'error',    rotulo: 'Erro' },
+      { id: 'detail',   rotulo: 'Linha aberta' },
+    ],
+  },
 ];
 
 /* Título exibido acima dos widgets na apresentação. */

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eventos Corporativos · Tabela por Data Ex · Versão final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties   (versão final, a partir de widgets/eventos-corporativos/proposta-c-tabela.html)
+  title:        string                                        = "Eventos Corporativos"
+  minCols:      6   (680px; o software não deixa reduzir abaixo disso)
+  minRows:      7   (544px; linhas de 80px; o que não cabe vira "Mostrar mais")
+  colSpan:      6..12                                         = 7
+  rows:         7..                                           = 7
+  periodo:      "hoje"|"7"|"30"|"todas" (Data Ex)              = "7"
+  grupo:        "todos"|"dinheiro"|"ativos"|"subscricao"|"outros" = "todos"
+  estados:      normal · loading · empty · error · detail (linha aberta)
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 7;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: #cdeefa; color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 36ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); row-gap: calc(var(--gutter) + 22px); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter) + 22px); }
+.panel .slot { width: auto; height: auto; margin-top: 22px; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.slot, .holder { min-width: 0; }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-count { font-weight: 400; color: var(--gs-text); }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.icon-btn:disabled { color: var(--gs-text-muted); cursor: default; background: transparent; }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.wg-body::-webkit-scrollbar { width: 8px; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; min-height: 32px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+
+/* campos "filled" da app */
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); min-width: 0; }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input, .field select { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 30px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); appearance: none; border-radius: 3px 3px 0 0; text-overflow: ellipsis; cursor: pointer; }
+.field input { cursor: text; }
+.field input::placeholder { font-weight: 400; color: #8a919b; }
+.field input:focus, .field select:focus { outline: none; }
+.field svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--gs-radius-badge); border: 1px solid var(--gs-border); background: #fff; color: var(--gs-text-strong); font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: background var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease), border-color var(--gs-dur-fast) var(--gs-ease); }
+.chip .n { font-weight: 400; letter-spacing: 0; font-size: 12px; color: var(--gs-text); font-variant-numeric: tabular-nums; }
+.chip:hover { border-color: var(--gs-accent-soft); }
+.chip[aria-pressed=true] { background: var(--gs-navy); border-color: var(--gs-navy); color: #fff; }
+.chip[aria-pressed=true] .n { color: var(--gs-on-dark-muted); }
+.chip:disabled { color: var(--gs-text-muted); cursor: default; border-color: var(--gs-border); }
+.chip:disabled .n { color: var(--gs-text-muted); }
+
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--gs-radius-badge); font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; line-height: 20px; white-space: nowrap; color: #fff; background: var(--gs-navy); vertical-align: 1px; }
+.badge.soft { background: #e6f6fc; color: var(--gs-navy); }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 0 4px; min-height: 32px; white-space: nowrap; }
+.btn-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn-text:disabled, .btn-outline:disabled { color: var(--gs-text-muted); border-color: var(--gs-border); cursor: default; background: #fff; text-decoration: none; }
+
+.tk { font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; white-space: nowrap; }
+.sec { display: block; font-size: 12px; line-height: 16px; color: var(--gs-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-type { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--gs-text-strong); white-space: nowrap; }
+.val { font-weight: 700; color: var(--gs-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.val small { font-size: 11px; font-weight: 400; color: var(--gs-text); }
+
+/* estados */
+.state-box { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 34ch; }
+.state-box small { font-size: 12px; line-height: 16px; max-width: 36ch; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.fit-more { margin-top: 4px; }
+
+
+.ctrls { display: flex; flex-wrap: wrap; gap: 8px; }
+.f-q { flex: 2 1 220px; }
+.f-p { flex: 1 1 170px; }
+.f-q input { padding-right: 40px; }
+.clr { position: absolute; right: 4px; top: 6px; }
+.clr svg { position: static; transform: none; }
+.tabs { display: flex; flex-wrap: wrap; margin: 8px 0 0; border-bottom: 1px solid var(--gs-border); }
+.tabs button { flex: none; border: 0; background: none; height: 36px; padding: 0 12px; font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text-strong); cursor: pointer; box-shadow: inset 0 -3px 0 transparent; transition: box-shadow var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease); white-space: nowrap; }
+.tabs button .n { font-weight: 400; letter-spacing: 0; color: var(--gs-text); font-variant-numeric: tabular-nums; }
+.tabs button[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--gs-accent); color: var(--gs-navy); }
+.tabs button:hover { color: var(--gs-navy); }
+.tabs button:focus-visible { outline-offset: -2px; }
+.tbl { width: calc(100% + 32px); margin: 0 -16px; border-collapse: collapse; }
+.tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--gs-bg-subtle); font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--gs-text-strong); text-align: left; padding: 8px; border-bottom: 1px solid var(--gs-border); vertical-align: bottom; }
+.tbl th:first-child, .tbl td:first-child { padding-left: 16px; }
+.tbl th:last-child, .tbl td:last-child { padding-right: 16px; }
+.tbl .r { text-align: right; }
+.tbl td { padding: 4px 8px; height: 46px; border-bottom: 1px solid var(--gs-border); font-size: 14px; line-height: 18px; vertical-align: middle; }
+.tbl td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tbl .grp th { text-align: left; font-size: 12px; font-weight: 700; color: var(--gs-navy); padding: 10px 16px 4px; border-bottom: 1px solid var(--gs-border); background: #fff; }
+.tbl .grp th span { font-weight: 400; color: var(--gs-text); }
+.ln { cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.ln:hover td { background: #eef3f9; }
+.ln.open td { background: #eef3f9; border-bottom-color: transparent; }
+.row-btn { border: 0; background: none; padding: 0; cursor: pointer; display: block; text-align: left; }
+.row-btn .tk { display: block; line-height: 20px; }
+.ln .sec { max-width: 16ch; }
+.ln .ev-type { white-space: normal; }
+.na { font-size: 12px; color: var(--gs-text); white-space: nowrap; }
+.det-row td { background: #eef3f9; height: auto; padding: 0 16px 14px; }
+.det { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.kv { margin: 0; flex: 1 1 320px; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 16px; }
+.kv .wide { grid-column: 1 / -1; }
+.kv dt { font-size: 11px; line-height: 14px; color: var(--gs-text); }
+.kv dd { margin: 2px 0 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--gs-text-strong); }
+.det .btn-outline { background: #fff; }
+.aj { margin: 10px 0 0; font-size: 12px; line-height: 16px; }
+.tbl tr[hidden] { display: none; }
+.tabs + .state-box { height: auto; min-height: 0; padding-top: 28px; }
+.ajuda { display: inline-grid; vertical-align: -3px; color: var(--gs-primary); cursor: help; }
+
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="app-top"><b>Área do Gestor</b><span>Versão final</span></header>
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#eventos-corporativos">Entrega</a> › Eventos Corporativos</div>
+  <h1>Eventos Corporativos · Tabela por Data Ex</h1>
+  <p>A tabela da página em versão compacta: as mesmas linhas agrupadas por Data Ex, com as cinco colunas que respondem "o quê, até quando comprar, quanto e quando paga". Busca por ticker ou empresa, período de Data Ex e abas por tipo de evento. A linha se abre com o restante do Detalhamento. É o mesmo layout da largura mínima (6 colunas × 7 linhas) até 12 colunas: ao crescer, o widget só estica. Versão final, a partir da proposta C.</p>
+</section>
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="6" max="12" value="7" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <label class="ctl"><span class="ctl-lbl">Altura no grid</span>
+    <input type="range" id="rows" min="7" max="11" value="7" aria-describedby="rowsOut">
+    <output id="rowsOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg"><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button><button type="button" data-v="detail" aria-pressed="false">Linha aberta</button></div></div>
+  <p class="demo-note">Dados fictícios no formato da página. "Hoje" é sexta, 11/12/2026.</p>
+</div>
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>Na largura mínima (6 colunas), com 9 e com 12 colunas, todos com a mesma altura. A estrutura é a mesma em todos.</p>
+  <div class="panel" id="panel"></div>
+</section>
+<script>
+/* ───────────── Dados fictícios (formato da página /home/eventos-corporativos) ───────────── */
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/eventos-corporativos';
+const HOJE = '11/12/2026';
+const DATA_COM_AJUDA = 'A coluna "Data com" indica até qual data o investidor pode adquirir o ativo para ser elegível ao recebimento do provento especificado.';
+const fmt = new Intl.NumberFormat('pt-BR');
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const toD = s => { const [d, m, y] = s.split('/').map(Number); return new Date(y, m - 1, d); };
+const toS = d => [d.getDate(), d.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/') + '/' + d.getFullYear();
+const key = s => s.split('/').reverse().join('');
+const curta = s => s.slice(0, 5);
+const proxUtil = s => { const d = toD(s); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); return toS(d); };
+const diaSemana = s => DIAS[toD(s).getDay()];
+const diasAtras = s => Math.round((toD(HOJE) - toD(s)) / 864e5);
+
+/* ticker: [ISIN, Empresa (nome de pregão), Razão Social, Segmento, Lote Padrão de Negociação] */
+const CIA = {
+  PETR4: ['BRPETRACNPR6', 'PETROBRAS', 'PETROLEO BRASILEIRO S.A. PETROBRAS', 'Empresas', 100],
+  VALE3: ['BRVALEACNOR0', 'VALE', 'VALE S.A.', 'Empresas', 100],
+  ITUB4: ['BRITUBACNPR1', 'ITAUUNIBANCO', 'ITAU UNIBANCO HOLDING S.A.', 'Empresas', 100],
+  BBAS3: ['BRBBASACNOR3', 'BRASIL', 'BANCO DO BRASIL S.A.', 'Empresas', 100],
+  BBDC4: ['BRBBDCACNPR8', 'BRADESCO', 'BANCO BRADESCO S.A.', 'Empresas', 100],
+  B3SA3: ['BRB3SAACNOR6', 'B3', 'B3 S.A. - BRASIL, BOLSA, BALCAO', 'Empresas', 100],
+  TAEE11: ['BRTAEECDAM10', 'TAESA', 'TRANSMISSORA ALIANCA DE ENERGIA ELETRICA S.A.', 'Empresas', 100],
+  CMIG4: ['BRCMIGACNPR3', 'CEMIG', 'CIA ENERGETICA DE MINAS GERAIS - CEMIG', 'Empresas', 100],
+  WEGE3: ['BRWEGEACNOR0', 'WEG', 'WEG S.A.', 'Empresas', 100],
+  GUAR3: ['BRGUARACNOR4', 'GUARARAPES', 'GUARARAPES CONFECCOES S.A.', 'Empresas', 100],
+  PINE4: ['BRPINEACNPR8', 'PINE', 'BCO PINE S.A.', 'Empresas', 100],
+  OIBR4: ['BROIBRACNPR8', 'OI', 'OI S.A.', 'Empresas', 100],
+  RSID3: ['BRRSIDACNOR8', 'ROSSI RESID', 'ROSSI RESIDENCIAL S.A.', 'Empresas', 100],
+  QUAL3: ['BRQUALACNOR6', 'QUALICORP', 'QUALICORP CONSULTORIA E CORRETORA DE SEGUROS S.A.', 'Empresas', 100],
+  CPFE3: ['BRCPFEACNOR0', 'CPFL ENERGIA', 'CPFL ENERGIA S.A.', 'Empresas', 100],
+  CEGR3: ['BRCEGRACNOR4', 'CEG', 'CIA DISTRIB DE GAS DO RIO DE JANEIRO-CEG', 'Empresas', 100],
+  CEGR1: ['BRCEGRD01OR9', 'CEG', 'CIA DISTRIB DE GAS DO RIO DE JANEIRO-CEG', 'Empresas', 100],
+  ENEV3: ['BRENEVACNOR8', 'ENEVA', 'ENEVA S.A', 'Empresas', 100],
+  PTBL3: ['BRPTBLACNOR8', 'PORTOBELLO', 'PBG S/A', 'Empresas', 100],
+  JSLG1: ['BRJSLGD01OR7', 'JSL', 'JSL S.A.', 'Empresas', 100],
+  VULC3: ['BRVULCACNOR2', 'VULCABRAS', 'VULCABRAS S.A.', 'Empresas', 100],
+  HGLG11: ['BRHGLGCTF004', 'FII CSHG LOG', 'CSHG LOGISTICA FDO INV IMOB', 'Fundos', 1],
+  KNRI11: ['BRKNRICTF007', 'FII KINEA', 'KINEA RENDA IMOBILIARIA FDO INV IMOB', 'Fundos', 1],
+  MXRF11: ['BRMXRFCTF008', 'FII MAXI REN', 'MAXI RENDA FDO INV IMOB', 'Fundos', 1],
+  DIVO11: ['BRDIVOCTF001', 'IT NOW IDIV', 'IT NOW IDIV FUNDO DE INDICE', 'ETFs', 1],
+  AAPL34: ['BRAAPLBDR004', 'APPLE', 'APPLE INC.', 'BDRs', 1],
+  MSFT34: ['BRMSFTBDR006', 'MICROSOFT', 'MICROSOFT CORP.', 'BDRs', 1],
+  /* sem eventos no período */
+  ABEV3: ['BRABEVACNOR1', 'AMBEV S/A', 'AMBEV S.A.', 'Empresas', 100],
+  SUZB3: ['BRSUZBACNOR0', 'SUZANO S.A.', 'SUZANO S.A.', 'Empresas', 100],
+  RENT3: ['BRRENTACNOR4', 'LOCALIZA', 'LOCALIZA RENT A CAR S.A.', 'Empresas', 100],
+  BOVA11: ['BRBOVACTF003', 'ISHARES BOVA', 'ISHARES IBOVESPA FUNDO DE INDICE', 'ETFs', 1],
+};
+/* Tipo de evento (como a tabela mostra) → grupo do Detalhamento da página */
+const GRUPO_DE = {
+  'DIVIDENDO': 'dinheiro', 'JRS CAP PROPRIO': 'dinheiro', 'RENDIMENTO': 'dinheiro', 'AMORTIZACAO': 'dinheiro', 'RESTITUICAO CAPITAL': 'dinheiro',
+  'BONIFICACAO': 'ativos', 'DESDOBRAMENTO': 'ativos', 'GRUPAMENTO': 'ativos', 'INCORPORACAO': 'ativos',
+  'SUBSCRICAO': 'subscricao', 'EXERCICIO SUBS': 'subscricao',
+  'ATUALIZACAO': 'outros', 'RESG TOTAL RV': 'outros',
+};
+const GRUPOS = [['dinheiro', 'Em dinheiro'], ['ativos', 'Em ativos'], ['subscricao', 'Subscrição'], ['outros', 'Outros']];
+const GRUPO_NOME = Object.fromEntries(GRUPOS);
+/* [Data Com, ticker, tipo, unidade (R$ | % | ''), valor, início de pagamento, deliberado em, fato relevante] */
+const BRUTO = [
+  ['10/12/2026', 'PETR4', 'DIVIDENDO', 'R$', 0.4523681, '22/12/2026', '06/11/2026', 1],
+  ['10/12/2026', 'PINE4', 'JRS CAP PROPRIO', 'R$', 0.0897, '17/12/2026', '10/12/2026', 0],
+  ['10/12/2026', 'GUAR3', 'DIVIDENDO', 'R$', 0.125, '17/12/2026', '10/12/2026', 0],
+  ['10/12/2026', 'WEGE3', 'DESDOBRAMENTO', '%', 100, '', '24/11/2026', 1],
+  ['10/12/2026', 'HGLG11', 'RENDIMENTO', 'R$', 1.1, '16/12/2026', '01/12/2026', 0],
+  ['09/12/2026', 'ITUB4', 'JRS CAP PROPRIO', 'R$', 0.017, '04/01/2027', '01/12/2026', 0],
+  ['09/12/2026', 'AAPL34', 'DIVIDENDO', 'R$', 0.0362184, '19/12/2026', '20/11/2026', 0],
+  ['08/12/2026', 'OIBR4', 'BONIFICACAO', '%', 20, '', '08/12/2026', 1],
+  ['08/12/2026', 'RSID3', 'GRUPAMENTO', '', 0.5, '', '08/12/2026', 1],
+  ['08/12/2026', 'QUAL3', 'ATUALIZACAO', '%', 100, '', '08/12/2026', 0],
+  ['08/12/2026', 'KNRI11', 'RENDIMENTO', 'R$', 1, '16/12/2026', '01/12/2026', 0],
+  ['08/12/2026', 'MXRF11', 'RENDIMENTO', 'R$', 0.1, '16/12/2026', '01/12/2026', 0],
+  ['07/12/2026', 'BBAS3', 'JRS CAP PROPRIO', 'R$', 0.2236419, '30/12/2026', '20/11/2026', 0],
+  ['07/12/2026', 'CMIG4', 'DIVIDENDO', 'R$', 0.3912, '30/06/2027', '19/11/2026', 1],
+  ['03/12/2026', 'TAEE11', 'DIVIDENDO', 'R$', 0.5231, '15/12/2026', '19/11/2026', 0],
+  ['03/12/2026', 'VALE3', 'JRS CAP PROPRIO', 'R$', 1.913872, '12/12/2026', '26/11/2026', 1],
+  ['03/12/2026', 'CPFE3', 'ATUALIZACAO', '%', 100, '', '03/12/2026', 0],
+  ['02/12/2026', 'B3SA3', 'JRS CAP PROPRIO', 'R$', 0.1129, '08/01/2027', '26/11/2026', 0],
+  ['02/12/2026', 'PINE4', 'BONIFICACAO', '%', 20, '', '02/12/2026', 1],
+  ['02/12/2026', 'DIVO11', 'RENDIMENTO', 'R$', 0.6418, '10/12/2026', '25/11/2026', 0],
+  ['01/12/2026', 'BBDC4', 'JRS CAP PROPRIO', 'R$', 0.0198, '04/01/2027', '01/11/2026', 0],
+  ['27/11/2026', 'CEGR3', 'SUBSCRICAO', '%', 50, '', '18/11/2026', 1],
+  ['27/11/2026', 'ENEV3', 'GRUPAMENTO', '', 0.5, '', '27/11/2026', 1],
+  ['27/11/2026', 'MSFT34', 'DIVIDENDO', 'R$', 0.0465, '11/12/2026', '17/11/2026', 0],
+  ['26/11/2026', 'PTBL3', 'DIVIDENDO', 'R$', 0.0784, '04/12/2026', '26/11/2026', 0],
+  ['26/11/2026', 'VULC3', 'RESG TOTAL RV', '%', 100, '', '26/11/2026', 1],
+  ['26/11/2026', 'JSLG1', 'EXERCICIO SUBS', '%', 20, '', '26/11/2026', 0],
+  ['20/11/2026', 'CEGR1', 'EXERCICIO SUBS', '%', 50, '', '18/11/2026', 0],
+  ['20/11/2026', 'ITUB4', 'JRS CAP PROPRIO', 'R$', 0.017, '01/12/2026', '03/11/2026', 0],
+  ['20/11/2026', 'PETR4', 'JRS CAP PROPRIO', 'R$', 0.2967, '20/12/2026', '06/11/2026', 0],
+  ['12/11/2026', 'HGLG11', 'RENDIMENTO', 'R$', 1.1, '14/11/2026', '03/11/2026', 0],
+  ['12/11/2026', 'MXRF11', 'RENDIMENTO', 'R$', 0.1, '14/11/2026', '03/11/2026', 0],
+  ['11/11/2026', 'KNRI11', 'RENDIMENTO', 'R$', 1, '14/11/2026', '03/11/2026', 0],
+  ['14/10/2026', 'BBAS3', 'JRS CAP PROPRIO', 'R$', 0.1987, '30/10/2026', '29/09/2026', 0],
+  ['07/10/2026', 'TAEE11', 'DIVIDENDO', 'R$', 0.4486, '20/10/2026', '23/09/2026', 0],
+];
+const EVENTOS = BRUTO.map(([com, tk, tipo, un, v, pag, del, fato], i) => {
+  const [isin, emp, razao, seg, lote] = CIA[tk];
+  return { id: 'e' + i, com, ex: proxUtil(com), tk, isin, emp, razao, seg, lote, tipo, grupo: GRUPO_DE[tipo], un, v, pag, del, fato: !!fato };
+}).sort((a, b) => key(b.ex).localeCompare(key(a.ex)) || a.tk.localeCompare(b.tk));
+const POR_ID = Object.fromEntries(EVENTOS.map(e => [e.id, e]));
+const DATAS_EX = [...new Set(EVENTOS.map(e => e.ex))];   /* só as datas que têm eventos, da mais recente */
+const TICKERS = Object.keys(CIA).sort();
+
+/* Valor/Percentual: todas as casas significativas, nunca arredonda */
+const num = (v, min) => v.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: 11 });
+function valor(e, html = true) {
+  if (e.un === 'R$') return html ? `<small>R$</small> ${num(e.v, 2)}` : `R$ ${num(e.v, 2)}`;
+  if (e.un === '%') return `${num(e.v, 0)}%`;
+  return html ? `<small>fator</small> ${num(e.v, 0)}` : `fator ${num(e.v, 0)}`;
+}
+const valorAria = e => e.un === 'R$' ? `${num(e.v, 2)} reais por ${e.lote === 1 ? 'cota' : 'ação'}` : e.un === '%' ? `${num(e.v, 0)} por cento` : `fator ${num(e.v, 0)}`;
+const pagamento = e => e.pag || 'Não se aplica';
+
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const svg = (p, s = 16, w = 1.5) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I = {
+  cal: svg('<rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h2M14 13.5h2M8 16.5h2"/>', 18),
+  star: svg('<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.8Z"/>', 18),
+  list: svg('<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.5M4 12h.5M4 17.5h.5"/>', 18),
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 14, 1.8),
+  left: svg('<path d="m15 6-6 6 6 6"/>', 18, 1.8),
+  right: svg('<path d="m9 6 6 6-6 6"/>', 18, 1.8),
+  x: svg('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
+  chev: svg('<path d="m6 9 6 6 6-6"/>'),
+  refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>'),
+  download: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'),
+  ext: svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  doc: svg('<path d="M6 3.5h8l4 4v13H6Z"/><path d="M14 3.5v4h4M9 12.5h6M9 16h6"/>'),
+  info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8v.5"/>', 14),
+  empty: svg('<rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M9.5 13l5 5M14.5 13l-5 5"/>', 40, 1.2),
+  error: svg('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
+  warn: svg('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, um, varios) => `${fmt.format(n)} ${n === 1 ? um : varios}`;
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+let uid = 0;
+const instances = [];
+
+function createWidget(slot, props = {}) {
+  const w = { id: 'w' + (++uid), slot, state: 'normal', title: props.title || SPEC.title, showAll: false, msg: '' };
+  SPEC.init(w, props);
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('input', e => SPEC.onInput && SPEC.onInput(w, e));
+  slot.addEventListener('change', e => SPEC.onChange && SPEC.onChange(w, e));
+  slot.addEventListener('keydown', e => SPEC.onKey && SPEC.onKey(w, e));
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+function render(w, focus) {
+  const busy = w.state === 'loading', off = busy || w.state === 'error';
+  const count = off ? null : SPEC.count(w);
+  let body;
+  if (busy) body = SPEC.skeleton(w) + '<span class="sr" role="status">Carregando eventos corporativos…</span>';
+  else if (w.state === 'error') body = `<div class="state-box">${I.error}<p>Não foi possível carregar os eventos corporativos.</p><small>O serviço não respondeu. Tente de novo em alguns instantes.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else body = SPEC.body(w);
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${SPEC.icon}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}${count == null ? '' : ` <span class="wg-count num">(${fmt.format(count)})</span>`}</h2>
+        <div class="wg-sub">${off ? 'Organizados por Data Ex' : SPEC.sub(w)}</div></div>
+    </header>
+    <div class="wg-body">${body}</div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num" role="status">${w.msg || (off ? '' : SPEC.foot(w))}</span>
+    </footer>
+  </section>`;
+  fit(w);
+  if (focus) w.slot.querySelector(focus)?.focus();
+}
+/* corta a lista num item inteiro quando não cabe na altura */
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  const list = body.querySelector('[data-fit]'); if (!list) return;
+  const items = [...list.children]; items.forEach(e => { e.hidden = false; });
+  if (w.showAll || !items.length) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
+  if (items[items.length - 1].getBoundingClientRect().bottom <= limit) return;
+  let cut = items.findIndex(it => it.getBoundingClientRect().bottom > limit - 36);
+  while (cut > 0 && items[cut - 1].matches('[data-group]')) cut--;   /* não termina num cabeçalho de grupo */
+  const hidden = items.slice(Math.max(cut, 1));
+  hidden.forEach(it => { it.hidden = true; });
+  const n = hidden.filter(it => !it.matches('[data-group], .det-row')).length;
+  if (n) (list.closest('table') || list).insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all">Mostrar mais ${plural(n, SPEC.unit[0], SPEC.unit[1])}</button>`);
+}
+function flashMsg(w, t) { w.msg = t; const el = w.slot.querySelector('.foot-meta'); if (el) el.textContent = t; clearTimeout(w.msgT); w.msgT = setTimeout(() => { w.msg = ''; const e2 = w.slot.querySelector('.foot-meta'); if (e2 && w.state !== 'loading' && w.state !== 'error') e2.textContent = SPEC.foot(w); }, 2600); }
+function load(w) { w.state = 'loading'; render(w); setTimeout(() => { w.state = 'normal'; render(w); }, 900); }
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'retry') load(w);
+  else if (act === 'all') { w.showAll = true; render(w); }
+  else if (act === 'fato') flashMsg(w, `Fato relevante de ${b.dataset.tk}: o download é feito pela aplicação`);
+  else SPEC.onAct(w, act, b, e);
+}
+
+/* ───────────── Demonstração ───────────── */
+function demo() {
+  const colW = s => s * 100 + (s - 1) * 16;
+  const main = document.getElementById('main'), span = document.getElementById('span'), out = document.getElementById('spanOut');
+  const rowsIn = document.getElementById('rows'), rowsOut = document.getElementById('rowsOut');
+  const setSpan = () => { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; };
+  const setRows = () => { const r = +rowsIn.value; document.documentElement.style.setProperty('--rows', r); rowsOut.textContent = `${r} linhas · ${r * 80 - 16}px · mínimo ${rowsIn.min} linhas`; instances.forEach(fit); };
+  span.addEventListener('input', setSpan); rowsIn.addEventListener('input', setRows); setSpan();
+  createWidget(main);
+  const panel = document.getElementById('panel');
+  [+span.min, 9, 12].forEach(s => {
+    const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+    const holder = document.createElement('div'); holder.className = 'holder'; holder.style.height = '100%';
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas${s === +span.min ? ' (mínimo)' : ''}`;
+    slot.append(tag, holder); panel.append(slot); createWidget(holder);
+  });
+  setRows();
+  /* a altura das linhas muda quando a Mulish termina de carregar: refaz o corte em item inteiro */
+  if (document.fonts) { document.fonts.ready.then(() => instances.forEach(fit)); document.fonts.addEventListener('loadingdone', () => instances.forEach(fit)); }
+  const seg = document.getElementById('stateSeg');
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    instances.forEach(w => { w.showAll = false; SPEC.demoState(w, b.dataset.v); w.state = ['loading', 'error'].includes(b.dataset.v) ? b.dataset.v : 'normal'; render(w); });
+  });
+}
+/* ───────────── Widget · Tabela por Data Ex ───────────── */
+const PERIODOS = [['hoje', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['todas', 'Todas as datas']];
+const SPEC = {
+  title: 'Eventos Corporativos',
+  icon: I.list,
+  unit: ['evento', 'eventos'],
+  init(w, p) { w.periodo = p.periodo || '7'; w.grupo = p.grupo || 'todos'; w.q = ''; w.open = null; },
+  noPeriodo: w => EVENTOS.filter(e => w.periodo === 'todas' || (w.periodo === 'hoje' ? e.ex === HOJE : diasAtras(e.ex) < +w.periodo)),
+  base(w) { const q = norm(w.q.trim()); return SPEC.noPeriodo(w).filter(e => !q || e.tk.includes(q) || norm(e.emp).includes(q) || norm(e.razao).includes(q)); },
+  visiveis: w => SPEC.base(w).filter(e => w.grupo === 'todos' || e.grupo === w.grupo),
+  count: w => SPEC.visiveis(w).length,
+  sub: w => w.periodo === 'hoje' ? `Data Ex ${HOJE} · hoje` : `Data Ex de ${curta(SPEC.datas(w).at(-1) || HOJE)} a ${curta(SPEC.datas(w)[0] || HOJE)}`,
+  datas: w => [...new Set(SPEC.noPeriodo(w).map(e => e.ex))],
+  foot: w => `${plural(SPEC.datas(w).length, 'Data Ex', 'datas Ex')} com eventos`,
+  filtrado: w => !!w.q.trim() || w.grupo !== 'todos',
+  body(w) {
+    const base = SPEC.base(w), vis = SPEC.visiveis(w);
+    const tabs = [['todos', 'Todos'], ...GRUPOS].map(([g, l]) => { const n = g === 'todos' ? base.length : base.filter(e => e.grupo === g).length; return `<button type="button" role="tab" data-act="grupo" data-g="${g}" aria-selected="${w.grupo === g}">${l} <span class="n">(${n})</span></button>`; }).join('');
+    const ctrls = `<div class="ctrls">
+      <div class="field f-q"><span class="lbl">Buscar por ticker ou empresa</span><input data-q value="${esc(w.q)}" placeholder="Ex.: PETR4" autocomplete="off" spellcheck="false" aria-label="Buscar por ticker ou empresa">${w.q ? `<button type="button" class="icon-btn clr" data-act="clear-q" aria-label="Limpar busca">${I.x}</button>` : I.search}</div>
+      <div class="field f-p"><span class="lbl">Data Ex</span><select data-periodo aria-label="Data Ex">${PERIODOS.map(([v, l]) => `<option value="${v}" ${w.periodo === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${I.chev}</div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Tipo de evento">${tabs}</div>`;
+    if (!vis.length) return ctrls + `<div class="state-box">${I.empty}<p>${SPEC.filtrado(w) ? 'Nenhum evento encontrado para os filtros.' : 'Nenhum evento com Data Ex no período.'}</p>${SPEC.filtrado(w) ? '<button class="btn-outline" data-act="limpar">Limpar filtros</button>' : '<button class="btn-outline" data-act="ampliar">Ver últimos 30 dias</button>'}</div>`;
+    const rows = [];
+    let dia = null;
+    vis.forEach(e => {
+      if (e.ex !== dia) { dia = e.ex; const n = vis.filter(x => x.ex === dia).length; rows.push(`<tr class="grp" data-group><th scope="rowgroup" colspan="5">Data Ex ${dia} <span>· ${diaSemana(dia)}${dia === HOJE ? ' (hoje)' : ''} · ${plural(n, 'evento', 'eventos')}</span></th></tr>`); }
+      const aberto = w.open === e.id;
+      rows.push(`<tr class="ln${aberto ? ' open' : ''}" data-act="row" data-id="${e.id}">
+        <td><button type="button" class="row-btn" data-act="row" data-id="${e.id}" aria-expanded="${aberto}" aria-controls="${w.id}-${e.id}"><span class="tk">${e.tk}</span></button><span class="sec">${esc(e.emp)}</span></td>
+        <td><span class="ev-type">${e.tipo}</span></td>
+        <td class="r num">${e.com}</td>
+        <td class="r"><span class="val">${valor(e)}</span></td>
+        <td class="r num">${e.pag || '<span class="na">Não se aplica</span>'}</td></tr>`);
+      if (aberto) rows.push(`<tr class="det-row" id="${w.id}-${e.id}"><td colspan="5"><div class="det">
+        <dl class="kv">
+          <div class="wide"><dt>Razão Social</dt><dd>${esc(e.razao)}</dd></div>
+          <div><dt>ISIN</dt><dd class="num">${e.isin}</dd></div>
+          <div><dt>Deliberado em</dt><dd class="num">${e.del}</dd></div>
+          <div><dt>Segmento</dt><dd>${e.seg}</dd></div>
+          <div><dt>Lote padrão</dt><dd class="num">${fmt.format(e.lote)}</dd></div>
+        </dl>
+        ${e.fato ? `<button type="button" class="btn-outline" data-act="fato" data-tk="${e.tk}">${I.doc} Fato relevante</button>` : '<span class="na">Sem fato relevante</span>'}
+      </div></td></tr>`);
+    });
+    return ctrls + `<table class="tbl"><caption class="sr">Eventos corporativos por Data Ex. Clique numa linha para ver os detalhes.</caption>
+      <thead><tr><th scope="col">Ticker</th><th scope="col">Tipo de evento</th><th scope="col" class="r">Data Com <span class="ajuda" title="${esc(DATA_COM_AJUDA)}" role="img" aria-label="${esc(DATA_COM_AJUDA)}">${I.info}</span></th><th scope="col" class="r">Valor/Percentual</th><th scope="col" class="r">Início de pagamento</th></tr></thead>
+      <tbody data-fit>${rows.join('')}</tbody></table>`;
+  },
+  onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; w.open = null; w.showAll = false; const pos = e.target.selectionStart; render(w, '[data-q]'); const i = w.slot.querySelector('[data-q]'); i.setSelectionRange(pos, pos); } },
+  onChange(w, e) { if (e.target.matches('[data-periodo]')) { w.periodo = e.target.value; w.open = null; w.showAll = false; render(w, '[data-periodo]'); } },
+  onKey(w, e) {
+    if (e.key === 'Escape' && e.target.matches('[data-q]') && w.q) { w.q = ''; render(w, '[data-q]'); }
+    if (e.target.matches('[role=tab]') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const t = [...w.slot.querySelectorAll('[role=tab]')], i = t.indexOf(e.target); t[(i + (e.key === 'ArrowRight' ? 1 : t.length - 1)) % t.length].click(); }
+  },
+  onAct(w, act, b, ev) {
+    if (act === 'grupo') { w.grupo = b.dataset.g; w.open = null; w.showAll = false; render(w, `[data-g=${b.dataset.g}]`); }
+    else if (act === 'row') { if (ev.target.closest('.det-row')) return; w.open = w.open === b.dataset.id ? null : b.dataset.id; if (w.open) w.showAll = true; render(w, `.row-btn[data-id=${b.dataset.id}]`); if (w.open) w.slot.querySelector(`#${w.id}-${w.open}`)?.scrollIntoView({ block: 'nearest' }); }
+    else if (act === 'clear-q') { w.q = ''; render(w, '[data-q]'); }
+    else if (act === 'limpar') { w.q = ''; w.grupo = 'todos'; render(w, '[data-q]'); }
+    else if (act === 'ampliar') { w.periodo = '30'; render(w, '[data-periodo]'); }
+  },
+  skeleton: () => `<div aria-hidden="true" style="display:grid;gap:8px"><div style="display:flex;gap:8px"><div class="sk" style="height:44px;flex:2"></div><div class="sk" style="height:44px;flex:1"></div></div><div class="sk" style="height:24px;width:60%;margin:6px 0"></div>${'<div style="display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr 1fr;gap:16px;padding:12px 8px;border-bottom:1px solid var(--gs-border)"><div class="sk" style="height:14px"></div><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:14px"></div><div class="sk" style="height:14px"></div><div class="sk" style="height:14px"></div></div>'.repeat(6)}</div>`,
+  demoState(w, v) { w.q = ''; w.open = null; w.periodo = '7'; w.grupo = 'todos'; if (v === 'empty') w.q = 'SANB11'; if (v === 'detail') { w.open = SPEC.visiveis(w)[0].id; w.showAll = true; } },
+};
+
+demo();
+</script>
+<script src="../embed.js"></script>
+</body>
+</html>

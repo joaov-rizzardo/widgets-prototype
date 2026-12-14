@@ -38,6 +38,8 @@ tabelas completas de histórico do Detalhamento (preço de emissão, negociaçã
 
 ## Propostas
 
+**Escolhida: C · Tabela por Data Ex.** A versão final está em [`entrega/widgets/eventos-corporativos.html`](../../entrega/widgets/eventos-corporativos.html) (guia em `entrega/devs.html#eventos-corporativos`). O layout, o mínimo (**6 × 7**) e o comportamento são os da proposta. Saíram o **menu ⋯** (Atualizar, Configurar widget e Abrir página completa: a página não tem atualização nem exportação, a configuração é feita pelo painel e "Ver todos" já abre a página) e os estados **Filtrado** e **Desatualizado** (a página não informa a hora da última atualização). A versão final tem cinco estados: **normal, carregando, vazio, erro e linha aberta**.
+
 | | Arquivo | Pergunta que responde | Tamanho mínimo |
 |---|---|---|---|
 | A | [proposta-a-agenda.html](proposta-a-agenda.html) | "O que fica ex hoje?" | **4 col × 6 linhas** (448 × 464px) |
