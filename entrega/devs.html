@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets da Área do Gestor · Devs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  Uma tela por widget (devs.html#<id>): o widget configurável em qualquer largura/altura/estado e todos os estados.
+  Lista em catalogo.js; widgets em widgets/<id>.html (?embed, ver embed.js); instruções em widgets/<id>.md.
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-ink: #1a2e4a; --gs-primary: #0063de; --gs-accent: #00b0e6;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-pill: 42px; --gs-ease: cubic-bezier(.2,0,.1,1);
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: #fff; font-size: 15px; line-height: 23px; }
+a { color: var(--gs-primary); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--gs-bg-subtle); padding: 1px 5px; border-radius: 3px; color: var(--gs-ink); }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; position: sticky; top: 0; z-index: 30; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+.side { border-right: 1px solid var(--gs-border); background: var(--gs-bg-subtle); padding: 20px 12px; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; }
+.side h2 { margin: 0 12px 8px; }
+.side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.side a { display: grid; padding: 8px 12px; border-radius: 3px; text-decoration: none; color: var(--gs-text-strong); }
+.side a small { font-size: 12px; color: var(--gs-text); }
+.side a:hover { background: #fff; }
+.side a[aria-current=page] { background: #fff; color: var(--gs-navy); font-weight: 700; box-shadow: inset 3px 0 0 var(--gs-accent); }
+main { padding: 28px 32px 64px; min-width: 0; }
+
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 30px; color: var(--gs-navy); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.meta span { font-size: 12px; line-height: 16px; padding: 6px 12px; border-radius: var(--gs-radius-pill); background: var(--gs-bg-subtle); color: var(--gs-text-strong); }
+.meta a { font-size: 12px; line-height: 16px; padding: 5px 12px; border-radius: var(--gs-radius-pill); border: 1px solid var(--gs-primary); color: var(--gs-primary); font-weight: 700; text-decoration: none; }
+.meta a:hover { background: rgba(0,99,222,.06); }
+.sec { margin-top: 32px; }
+.sec > h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 18px; color: var(--gs-navy); }
+.sec > h2 small { font-size: 13px; font-weight: 400; color: var(--gs-text); }
+
+.bench { border: 1px solid var(--gs-border); border-radius: 8px; overflow: hidden; }
+.bench-ctl { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 28px; padding: 16px; border-bottom: 1px solid var(--gs-border); }
+.ctl { display: grid; gap: 6px; }
+.ctl output { font-size: 13.5px; }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--gs-primary); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; min-height: 34px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.stage { background: var(--gs-bg-subtle); padding: 20px 16px 16px; overflow-x: auto; }
+.ruler { width: 1376px; display: grid; grid-template-columns: repeat(12, 100px); gap: 16px; margin-bottom: 8px; }
+.ruler i { font-style: normal; font-size: 11px; line-height: 22px; text-align: center; background: rgba(0,99,222,.06); border-radius: 2px; }
+.ruler i.on { background: rgba(0,99,222,.16); color: var(--gs-navy); font-weight: 700; }
+.frame { display: block; border: 0; transition: width 200ms var(--gs-ease); }
+.states { display: flex; flex-wrap: wrap; gap: 24px; background: var(--gs-bg-subtle); border-radius: 8px; padding: 20px 16px; }
+.states figure { margin: 0; }
+.states figcaption { font-size: 13px; margin-bottom: 6px; }
+.states figcaption b { color: var(--gs-navy); }
+.none { padding: 40px; text-align: center; color: var(--gs-text-strong); border: 1px dashed #cfd3d8; border-radius: 8px; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .side { position: static; height: auto; } main { padding: 24px 16px 48px; } }
+@media (prefers-reduced-motion: reduce) { .frame { transition: none; } }
+</style>
+</head>
+<body>
+<header class="app-top">
+  <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3h3M4 3v20M4 23h3M22 3h-3M22 3v20M22 23h-3" stroke="#fff" stroke-width="2" fill="none"/><text x="13" y="17.5" text-anchor="middle" fill="#fff" font-family="Mulish" font-weight="700" font-size="12">B</text></svg>
+  <b>Área do Gestor</b><span>Widgets · Devs</span>
+</header>
+<div class="layout">
+  <aside class="side" aria-label="Widgets"><h2 class="lbl">Widgets</h2><ul id="nav"></ul></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<script src="catalogo.js"></script>
+<script>
+const C = window.CATALOGO || [];
+const colW = c => c * 100 + (c - 1) * 16;
+const rowH = r => r * 80 - 16;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const src = (w, c, r, st = 'normal') => `widgets/${w.id}.html?embed&cols=${c}&rows=${r}&state=${st}`;
+const main = document.getElementById('main');
+
+document.getElementById('nav').innerHTML = C.map(w =>
+  `<li><a href="#${w.id}" data-id="${w.id}">${esc(w.titulo)}<small class="num">mín. ${w.minCols} col × ${w.minRows} lin</small></a></li>`).join('');
+
+function page(w) {
+  const st = w.estados?.length ? w.estados : [{ id: 'normal', rotulo: 'Normal' }];
+  return `<h1>${esc(w.titulo)}</h1>
+  <div class="meta">
+    <span class="num">Mínimo ${w.minCols} × ${w.minRows} (${colW(w.minCols)} × ${rowH(w.minRows)}px)</span>
+    <span class="num">Padrão ${w.defaultCols} × ${w.defaultRows}</span>
+    <a href="widgets/${w.id}.md">Instruções para agentes (MD)</a>
+    <a href="widgets/${w.id}.html" target="_blank">Protótipo ↗</a>
+    <a href="${esc(w.origem.url)}" target="_blank" rel="noopener">Página de origem ↗</a>
+  </div>
+
+  <section class="sec"><h2>Tamanho e estado <small>de ${w.minCols} a 12 colunas</small></h2>
+    <div class="bench">
+      <div class="bench-ctl">
+        <label class="ctl"><span class="lbl">Largura</span><input type="range" id="bCols" min="${w.minCols}" max="12" value="${w.defaultCols}"><output id="bColsOut" class="num"></output></label>
+        <label class="ctl"><span class="lbl">Altura</span><input type="range" id="bRows" min="${w.minRows}" max="${Math.max(w.minRows + 4, 10)}" value="${w.defaultRows}"><output id="bRowsOut" class="num"></output></label>
+        <div class="ctl"><span class="lbl">Estado</span><div class="seg" id="bState">${st.map((s, i) => `<button type="button" data-v="${s.id}" aria-pressed="${i === 0}">${esc(s.rotulo)}</button>`).join('')}</div></div>
+      </div>
+      <div class="stage">
+        <div class="ruler" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i class="num">${i + 1}</i>`).join('')}</div>
+        <iframe class="frame" id="bFrame" src="${src(w, w.defaultCols, w.defaultRows)}" width="${colW(w.defaultCols)}" height="${rowH(w.defaultRows)}" title="${esc(w.titulo)}"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec"><h2>Estados <small>no tamanho mínimo</small></h2>
+    <div class="states">${st.map(s => `<figure><figcaption><b>${esc(s.rotulo)}</b> · <code>${esc(s.id)}</code></figcaption>
+      <iframe class="frame" src="${src(w, w.minCols, w.minRows, s.id)}" width="${colW(w.minCols)}" height="${rowH(w.minRows)}" title="${esc(w.titulo)}: ${esc(s.rotulo)}" loading="lazy"></iframe></figure>`).join('')}</div>
+  </section>`;
+}
+
+/* Muda o widget sem recarregar (postMessage → embed.js) */
+function bind(w) {
+  const f = document.getElementById('bFrame'), cols = document.getElementById('bCols'), rows = document.getElementById('bRows');
+  const send = o => f.contentWindow?.postMessage({ type: 'widget:set', ...o }, '*');
+  const upd = () => {
+    const c = +cols.value, r = +rows.value;
+    f.width = colW(c); f.height = rowH(r);
+    document.getElementById('bColsOut').textContent = `${c} colunas · ${colW(c).toLocaleString('pt-BR')}px`;
+    document.getElementById('bRowsOut').textContent = `${r} linhas · ${rowH(r)}px`;
+    document.querySelectorAll('.ruler i').forEach((el, i) => el.classList.toggle('on', i < c));
+  };
+  cols.addEventListener('input', () => { upd(); send({ cols: +cols.value }); });
+  rows.addEventListener('input', () => { upd(); send({ rows: +rows.value }); });
+  const seg = document.getElementById('bState');
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    send({ state: b.dataset.v });
+  });
+  upd();
+}
+
+function route() {
+  const w = C.find(x => x.id === decodeURIComponent(location.hash.slice(1))) || C[0];
+  if (!w) { main.innerHTML = '<div class="none">Nenhum widget escolhido ainda.</div>'; return; }
+  main.innerHTML = page(w); bind(w);
+  document.title = `${w.titulo} · Devs`;
+  document.querySelectorAll('.side a').forEach(a => a.dataset.id === w.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

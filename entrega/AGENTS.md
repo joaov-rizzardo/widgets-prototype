@@ -1,0 +1,11 @@
+# AGENTS.md
+
+Cada widget tem as suas próprias instruções de implementação, com as regras de negócio, os dados, o layout, o
+comportamento, os estados, a acessibilidade e como verificar. Leia o arquivo do widget que você vai implementar:
+
+| Widget | Instruções | Protótipo de referência |
+|---|---|---|
+| Limites de Posições · Ativos acompanhados | [widgets/limites-posicoes.md](widgets/limites-posicoes.md) | [widgets/limites-posicoes.html](widgets/limites-posicoes.html) |
+
+Os protótipos são HTML de referência com dados simulados. Reimplemente no stack do repositório de destino, sem
+copiar o código. Para ver um widget em qualquer largura e estado, abra `devs.html#<id>`.

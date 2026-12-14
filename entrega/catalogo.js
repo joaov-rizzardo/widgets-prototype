@@ -1,0 +1,39 @@
+/* Catálogo dos widgets escolhidos: lido por apresentacao.html e devs.html.
+ * A ordem do array é a ordem nas duas páginas e a posição no painel da apresentação.
+ *
+ * Cada widget tem, em widgets/:
+ *   <id>.html   versão final (protótipo de referência, com <script src="../embed.js">)
+ *   <id>.md     instruções para agentes: regras de negócio, dados, layout, comportamento, estados
+ *
+ * Esquema:
+ * {
+ *   id:          'limites-posicoes',          // nome dos arquivos em widgets/
+ *   titulo:      'Limites de Posições · Ativos acompanhados',
+ *   origem:      { pagina: 'Limites de Posições', url: 'https://…' },
+ *   minCols: 4, minRows: 5,                   // tamanho mínimo (o painel não deixa reduzir abaixo)
+ *   defaultCols: 6, defaultRows: 6,           // tamanho inicial
+ *   painel:      { cols: 6, rows: 6 },        // tamanho na apresentação (opcional; padrão = default*)
+ *   estados:     [{ id: 'normal', rotulo: 'Normal' }, …],   // data-v do seletor #stateSeg do widget
+ * }
+ */
+window.CATALOGO = [
+  {
+    id: 'limites-posicoes',
+    titulo: 'Limites de Posições · Ativos acompanhados',
+    origem: { pagina: 'Limites de Posições', url: 'https://areadogestor-cer.b3.com.br/home/limites-posicoes' },
+    minCols: 4, minRows: 5,
+    defaultCols: 6, defaultRows: 6,
+    painel: { cols: 6, rows: 6 },
+    estados: [
+      { id: 'normal',   rotulo: 'Normal' },
+      { id: 'loading',  rotulo: 'Carregando' },
+      { id: 'empty',    rotulo: 'Vazio' },
+      { id: 'error',    rotulo: 'Erro' },
+    ],
+  },
+];
+
+/* Título exibido acima dos widgets na apresentação. */
+window.CATALOGO_PAINEL = {
+  titulo: 'Meu painel',
+};

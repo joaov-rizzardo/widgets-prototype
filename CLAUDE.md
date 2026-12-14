@@ -284,3 +284,16 @@ Cada widget documenta, no README e num bloco comentado no topo do HTML, suas pro
 - [ ] Todos os estados de §3.5
 - [ ] Propriedades documentadas (§3.6)
 - [ ] `index.html` e `README.md` da pasta atualizados
+
+---
+
+## 4. Entrega (widgets escolhidos)
+
+A pasta `entrega/` reúne só as propostas **escolhidas**: `apresentacao.html` (só os widgets finais, para os
+superiores), `devs.html` (uma tela por widget, com largura/altura/estado configuráveis e todos os estados) e, por
+widget, `widgets/<id>.html` (versão final) + `widgets/<id>.md` (instruções para agentes, específicas do widget).
+
+- Para promover uma proposta: seguir `entrega/README.md` § "Como adicionar um widget escolhido".
+- As listas das duas páginas vêm de `entrega/catalogo.js`; não editar as páginas à mão.
+- Mudança num widget escolhido: alterar `entrega/widgets/<id>.html` **e** o `<id>.md` correspondente (a proposta
+  original fica como histórico).

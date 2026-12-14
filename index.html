@@ -25,6 +25,9 @@ li a { display: block; height: 100%; background: #fff; border: 1px solid var(--g
 li a:hover { border-color: var(--gs-primary); }
 li b { display: block; color: var(--gs-navy); font-size: 16px; }
 li span { display: block; font-size: 14px; line-height: 20px; margin-top: 4px; }
+.entrega { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.entrega a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--gs-primary); border-radius: 42px; color: var(--gs-primary); text-decoration: none; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+.entrega a:first-child { background: var(--gs-primary); color: #fff; }
 li em { display: inline-block; margin-top: 12px; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); }
 </style>
 </head>
@@ -33,6 +36,7 @@ li em { display: inline-block; margin-top: 12px; font-style: normal; font-size: 
 <div class="head">
   <h1>Protótipos de widgets</h1>
   <p>Páginas da Área do Gestor transformadas em widgets para um painel de até 12 colunas; cada widget tem um tamanho mínimo. Regras e design system no <code>CLAUDE.md</code>.</p>
+  <nav class="entrega" aria-label="Entrega"><a href="entrega/apresentacao.html">Apresentação dos escolhidos</a><a href="entrega/devs.html">Guia para devs</a><a href="entrega/AGENTS.md">AGENTS.md</a></nav>
 </div>
 <main>
   <section aria-labelledby="s-limites">
@@ -40,7 +44,7 @@ li em { display: inline-block; margin-top: 12px; font-style: normal; font-size: 
     <p>Origem: <a href="https://areadogestor-cer.b3.com.br/home/limites-posicoes" target="_blank" rel="noopener">/home/limites-posicoes</a> · <a href="widgets/limites-posicoes/README.md">README</a></p>
     <ul>
       <li><a href="widgets/limites-posicoes/proposta-a-escada.html"><b>A · Escada de agregação</b><span>L1 e L2 de um ativo nos cinco níveis, do AG1 ao Mercado. Mínimo: 5 colunas.</span><em>Abrir proposta →</em></a></li>
-      <li><a href="widgets/limites-posicoes/proposta-b-acompanhados.html"><b>B · Ativos acompanhados</b><span>Lista dos ativos que o operador negocia, todos numa mesma visão de tipo, natureza e nível. Mínimo: 4 colunas.</span><em>Abrir proposta →</em></a></li>
+      <li><a href="widgets/limites-posicoes/proposta-b-acompanhados.html"><b>B · Ativos acompanhados · escolhida</b><span>Lista dos ativos que o operador negocia, todos numa mesma visão de tipo, natureza e nível. Mínimo: 4 colunas.</span><em>Abrir proposta →</em></a></li>
     </ul>
   </section>
   <section aria-labelledby="s-acessos">
