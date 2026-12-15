@@ -27,16 +27,15 @@ ou stories.
    é sempre "Inativo ou inexistente na base".
 2. **Um tipo de busca por vez.** Todos os códigos da lista são do tipo selecionado.
 
-   | Tipo | Casa com | Mínimo |
-   |---|---|---|
-   | ISIN | trecho do código; 12 caracteres = código completo | 3 caracteres |
-   | Emissor | código exato de 4 caracteres (`PETR`); senão, trecho do nome | 3 caracteres |
-   | CETIP | código exato; se não houver, trecho | 3 caracteres |
+   | Tipo | Casa com |
+   |---|---|
+   | ISIN | trecho do código |
+   | Emissor | código exato de 4 caracteres (`PETR`); senão, trecho do nome |
+   | CETIP | código exato; se não houver, trecho |
 
-3. **Dígito verificador (ISO 6166):** um ISIN de 12 caracteres é conferido **antes** da consulta. Letras viram números
-   (A = 10 … Z = 35) e aplica-se o algoritmo de Luhn. Se não confere, não consulte: mostre o dígito esperado.
-4. **Máximo de 50 códigos por lista** (proposta, §9).
-5. O mesmo ISIN aparece uma vez só no resultado, mesmo que dois códigos o encontrem.
+3. **Sem validação no widget.** O texto é pesquisado como foi digitado: não confira formato, tamanho, dígito verificador
+   nem quantidade de códigos, e não mostre mensagens de validação. Um código errado volta como Não encontrado.
+4. O mesmo ISIN aparece uma vez só no resultado, mesmo que dois códigos o encontrem.
 
 ## 3. Dados
 
@@ -88,8 +87,8 @@ Se algum campo não existir no backend, **não invente**: reporte.
 
 - **Linha:** ISIN em 14px/700; abaixo, emissor, código CETIP (se houver) e o que distingue o ativo, por exemplo "VALE ·
   CETIP VALE16 · Debêntures · 6ª emissão, série 1"; à direita, a categoria e ›. O trecho buscado aparece destacado.
-- **Sem resultado vêm primeiro**, em fundo `#fff4ee`, com badge `#cc4400`: **NÃO ENCONTRADO** ou **INVÁLIDO** (com o
-  motivo, por exemplo "O dígito final deveria ser 6"). Depois, a ordem em que foram digitados.
+- **Sem resultado vêm primeiro**, em fundo `#fff4ee`, com badge `#cc4400` **NÃO ENCONTRADO** e o texto
+  "Inativo ou inexistente na base". Depois, a ordem em que foram digitados.
 - **Por emissor**, os ISINs ficam agrupados. O cabeçalho do grupo tem nome, código, CNPJ e quantidade, e abre e fecha.
   Com um emissor, o grupo já vem aberto; com vários, todos vêm fechados.
 
@@ -97,7 +96,7 @@ Se algum campo não existir no backend, **não invente**: reporte.
 
 - **Sobre a página inteira, não dentro do card.** Largura de 600px (ou a da tela menos 32px), altura máxima da tela menos
   32px; o que passar disso rola dentro do popup. Fundo escurecido `rgba(0,44,99,.45)`. Use o modal padrão do repositório.
-  Na apresentação e na página de devs, o popup fica limitado ao card porque o protótipo roda num iframe.
+  (O protótipo usa `../modal.js` para isso só porque roda num iframe; não reproduza esse mecanismo.)
 - **Cabeçalho:** "Ficha do ISIN" e ✕. **Rodapé:** "11 de 33 campos preenchidos".
 - **Identificação:** ISIN com botão copiar, nome, código e CNPJ do emissor, categoria, espécie e **dois dados que definem
   o ativo**: Remuneração e Valor Nominal (renda fixa), Preço Exercício e Estilo (opções), Tipo Fundo e CFI (fundos),
@@ -115,7 +114,7 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 
 | Busca | Resultado |
 |---|---|
-| Vazia, ou um código com menos de 3 caracteres | Todos os ISINs ativos, em ordem de código |
+| Vazia | Todos os ISINs ativos, em ordem de código |
 | Um código completo, um trecho ou um emissor | Lista, mesmo com um só resultado |
 | Dois ou mais códigos | Lista, com os sem resultado primeiro |
 
@@ -129,7 +128,7 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 - Abre no corpo do card, com o seletor "Buscar por" no topo: campo de texto, prévia, CANCELAR e PESQUISAR.
 - **Colar no campo de busca** um texto com 2 ou mais códigos abre esta tela já preenchida. Em EDITAR LISTA, os códigos
   atuais vêm um por linha.
-- Se o campo estiver vazio e **tudo o que foi colado for ISIN completo e válido**, o tipo passa para ISIN.
+- Se o campo estiver vazio e **tudo o que foi colado tiver o formato de um ISIN completo** (12 caracteres), o tipo passa para ISIN.
 - **Leitura do texto:**
   - separadores: quebra de linha, vírgula, ponto e vírgula e tabulação;
   - em ISIN e CETIP, o espaço também separa. Em Emissor, só quando todos os pedaços têm 4 caracteres: `PETR VALE` são
@@ -138,11 +137,9 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
   - os cabeçalhos "Código", "ISIN", "CETIP", "Emissor" e "Nome do Emissor" são ignorados;
   - é para colar **uma coluna** de planilha. O resto do texto é tratado como código.
 - **Prévia**, atualizada a cada alteração:
-  - vazio: "Também separados por vírgula ou ponto e vírgula. Até 50 por vez.";
+  - vazio: "Também separados por vírgula ou ponto e vírgula.";
   - com códigos: "4 códigos · 1 repetido ignorado" (ou "2 emissores");
-  - nada reconhecido: "Nenhum código reconhecido no texto.", em `#cc4400`;
-  - acima do limite: "51 códigos. O máximo é 50 por vez.", em `#cc4400`.
-- O botão mostra a quantidade ("PESQUISAR 4") e fica desabilitado sem códigos ou acima do limite.
+- O botão mostra a quantidade ("PESQUISAR 4") e fica desabilitado sem códigos.
 - Ctrl/Cmd + Enter pesquisa; Esc cancela e preserva a busca anterior.
 
 ### 5.3 Paginação
@@ -167,12 +164,11 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 
 | Estado | O que aparece |
 |---|---|
-| **Busca em lista** | Como em §4.1. Resumo: "6 de 7 códigos com resultado". Para um ISIN completo: "ISIN válido e ativo", em verde. |
+| **Busca em lista** | Como em §4.1. Resumo: "6 de 7 códigos com resultado". |
 | **Ficha** (popup) | Como em §4.2. |
 | **Por emissor** | Grupo aberto com os ISINs. Resumo: "79 ISINs encontrados". |
 | **Colar lista** | Como em §5.2. |
 | **Sem busca** (`normal`) | Todos os ISINs ativos. Resumo: "Um ou vários, separados por vírgula". Rodapé: "50 de 151 ISINs". |
-| **Dígito errado** (um ISIN só) | "Dígito verificador não confere" e "O último caractere de BRPETRACNPR3 deveria ser 6. Confira se o código foi copiado inteiro." Se o código corrigido existir: "USAR BRPETRACNPR6", que corrige o campo. |
 | **Carregando** | Skeleton da lista; seletor, campo e Colar lista desabilitados. `aria-busy="true"` e "Consultando…" para leitores de tela. |
 | **Vazio** | "Nenhum ISIN ativo para “BRMGLU”." / "A consulta retorna somente ISINs com status ativo. Confira o código ou troque o tipo de busca." / "LIMPAR BUSCA" |
 | **Erro** | "Não foi possível consultar." / "O serviço de consulta não respondeu a tempo. Tente de novo em instantes." / "TENTAR NOVAMENTE", que repete a mesma busca. Só este widget falha. |
@@ -186,7 +182,6 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 | `colSpan` | 3..12 | `6` |
 | `rows` | 6.. | `6` |
 | `buscarPor` | `"isin"`, `"emissor"`, `"cetip"` | `"isin"` (valor inicial) |
-| `maxCodigos` | number | `50` |
 | `porPagina` | number | `50` |
 
 ## 8. Acessibilidade
@@ -206,11 +201,12 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 
 - **Sugestões (não existem na página hoje):**
   - a **busca por código CETIP** (a página só tem a coluna);
-  - a **busca em lista**, que precisa de consulta em lote ou de várias chamadas, e o limite de 50 códigos;
+  - a **busca em lista**, que precisa de consulta em lote ou de várias chamadas;
   - a ficha de um ISIN e o resumo "Remuneração";
-  - a conferência do dígito verificador;
   - a lista de todos os ISINs sem busca (a página começa vazia).
 - **Pontos em aberto:**
+  - a página exige 3 caracteres no ISIN e no nome, e 4 no código do emissor: confirme o que o serviço faz com menos;
+  - quantos códigos o serviço aceita por consulta em lista;
   - se o trecho do ISIN casa em qualquer posição ou só no início (o protótipo usa qualquer posição);
   - se um código CETIP pode ter mais de um ISIN ativo (nesse caso o widget mostra a lista);
   - os valores possíveis de Status ISIN, Tipo Juros, Tipo Mercado e Tipo Entrega.
@@ -224,8 +220,8 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
    - a lista rola até o fim e mostra "VER MAIS 50".
 2. Force cada estado de §6 (mock do serviço: atraso, lista vazia, 504) e compare com a seção "Estados" da página de devs.
 3. Use seletor, busca, lista, popup, colar e menu só com o teclado.
-4. Escreva testes para: a leitura do texto (§5.2, com `PETR VALE` e `VALE S.A.`), o dígito verificador, o que aparece em
-   cada caso (§5.1), os sem resultado primeiro, o limite de 50 códigos, a paginação (50, última página, por emissor), abrir e fechar o popup e cada estado.
+4. Escreva testes para: a leitura do texto (§5.2, com `PETR VALE` e `VALE S.A.`), o que aparece em
+   cada caso (§5.1), os sem resultado primeiro, a paginação (50, última página, por emissor), abrir e fechar o popup e cada estado.
 
 **Ao entregar, informe:**
 - os arquivos criados e alterados;

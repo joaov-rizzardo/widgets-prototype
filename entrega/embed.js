@@ -1,6 +1,7 @@
 /* Modo incorporado dos widgets finais (entrega/widgets/*.html).
  *
- * Cada widget final é a cópia da proposta escolhida, com esta linha logo antes de </body>:
+ * Cada widget final é a cópia da proposta escolhida, com esta linha logo antes de </head> (assim a
+ * demonstração já nasce escondida e não pisca ao carregar):
  *   <script src="../embed.js"></script>
  *
  * Aberto normalmente, o arquivo continua igual à proposta (com o slider, os estados e a comparação).
@@ -14,6 +15,8 @@
  * A página que incorpora pode mudar esses valores sem recarregar:
  *   iframe.contentWindow.postMessage({ type: 'widget:set', cols: 9, rows: 6, state: 'empty' }, '*')
  *
+ * Popup: o widget incorporado pede à página que o abra em tela cheia (widget:modal, ver modal.js).
+ *
  * Depende do harness padrão das propostas: #span, #rows (opcional), #stateSeg, .stage-wrap, .grid12, #main.
  */
 (function () {
@@ -26,7 +29,8 @@
     'html,body{background:transparent!important;overflow:hidden}' +
     '.stage-wrap{padding:0!important;overflow:visible!important}' +
     '.grid12{width:auto!important}.grid12::before{display:none!important}' +
-    '#main{transition:none!important}';
+    '#main{transition:none!important}' +
+    'html:not(.is-ready) body{visibility:hidden}';
   document.head.appendChild(css);
   document.documentElement.classList.add('is-embed');
 
@@ -47,7 +51,10 @@
   }
 
   function boot() {
+    window.EMBED_BOOT = true;   /* estado vindo da URL, e não de uma ação do usuário */
     set({ cols: params.get('cols'), rows: params.get('rows'), state: params.get('state') });
+    window.EMBED_BOOT = false;
+    document.documentElement.classList.add('is-ready');
     parent.postMessage({ type: 'widget:ready', href: location.pathname.split('/').pop() }, '*');
   }
 

@@ -206,6 +206,7 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 </style>
+<script src="../embed.js"></script>
 </head>
 <body>
 
@@ -567,6 +568,5 @@ function segBind(id, fn) { const g = document.getElementById(id); g.addEventList
 segBind('stateSeg', v => instances.forEach(w => { w.adding = false; w.open.clear(); if (v === 'empty') { w.watchBy[w.mkt] = []; v = 'normal'; } else if (!watch(w).length) w.watchBy[w.mkt] = [...WATCH0[w.mkt]]; w.state = v; render(w); }));
 segBind('mktSeg', v => instances.forEach(w => { setMkt(w, v); render(w); }));
 </script>
-<script src="../embed.js"></script>
 </body>
 </html>

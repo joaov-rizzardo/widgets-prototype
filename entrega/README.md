@@ -16,6 +16,7 @@ entrega/
   devs.html          página para os devs
   catalogo.js        lista dos widgets escolhidos (lido pelas duas páginas)
   embed.js           modo incorporado (?embed): mostra só o card, para as páginas usarem em <iframe>
+  modal.js           abre em tela cheia o popup de um widget incorporado (widget:modal)
   widgets/
     <id>.html        versão final do widget (protótipo de referência)
     <id>.md          instruções para agentes
@@ -27,7 +28,7 @@ Tudo abre com duplo clique (`file://`), sem servidor e sem build.
 
 1. **Versão final:** copiar a proposta para `widgets/<id>.html` (`<id>` = slug da página de origem; se a página
    tiver dois widgets escolhidos, `<pagina>-<nome>`). Ajustar título e breadcrumb, aplicar os ajustes pedidos e
-   colar `<script src="../embed.js"></script>` imediatamente antes de `</body>`.
+   colar `<script src="../embed.js"></script>` imediatamente antes de `</head>`.
 2. **Instruções:** escrever `widgets/<id>.md` seguindo o modelo de `widgets/limites-posicoes.md`, com estas seções:
    propósito, regras de negócio, dados, tamanho e layout, comportamento, estados (com os textos exatos),
    propriedades, acessibilidade, sugestões e pontos em aberto, e verificação. Tudo específico do widget.

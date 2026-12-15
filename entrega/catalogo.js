@@ -23,7 +23,7 @@ window.CATALOGO = [
     origem: { pagina: 'Limites de Posições', url: 'https://areadogestor-cer.b3.com.br/home/limites-posicoes' },
     minCols: 4, minRows: 5,
     defaultCols: 6, defaultRows: 6,
-    painel: { cols: 6, rows: 6 },
+    painel: { cols: 6, rows: 8 },
     estados: [
       { id: 'normal',   rotulo: 'Normal' },
       { id: 'loading',  rotulo: 'Carregando' },
@@ -89,7 +89,6 @@ window.CATALOGO = [
       { id: 'ficha',    rotulo: 'Ficha (popup)' },
       { id: 'emissor',  rotulo: 'Por emissor' },
       { id: 'paste',    rotulo: 'Colar lista' },
-      { id: 'dv',       rotulo: 'Dígito errado' },
       { id: 'loading',  rotulo: 'Carregando' },
       { id: 'empty',    rotulo: 'Vazio' },
       { id: 'error',    rotulo: 'Erro' },
@@ -99,5 +98,5 @@ window.CATALOGO = [
 
 /* Título exibido acima dos widgets na apresentação. */
 window.CATALOGO_PAINEL = {
-  titulo: 'Meu painel',
+  titulo: 'Cockpit',
 };
