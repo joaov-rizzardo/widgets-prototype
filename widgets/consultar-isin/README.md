@@ -44,6 +44,9 @@ a tabela com as 33 colunas e a personalização de colunas; a ordenação; a exp
 
 ## Propostas
 
+**Escolhida: A**, com busca por ISIN, emissor ou código CETIP, um por vez ou em lista, a ficha num popup e, sem busca, todos os ISINs de 50 em 50. Versão final em
+[entrega/widgets/consultar-isin.html](../../entrega/widgets/consultar-isin.html) (mínimo 3 × 6).
+
 | | Arquivo | Pergunta que responde | Tamanho mínimo |
 |---|---|---|---|
 | A | [proposta-a-ficha.html](proposta-a-ficha.html) | "O que é este ISIN?" | **3 col × 7 linhas** (332 × 544px) |

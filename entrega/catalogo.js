@@ -76,6 +76,25 @@ window.CATALOGO = [
       { id: 'error',    rotulo: 'Erro' },
     ],
   },
+  {
+    id: 'consultar-isin',
+    titulo: 'Consulta de ISIN',
+    origem: { pagina: 'Consulta de ISIN', url: 'https://areadogestor-cer.b3.com.br/home/consultar-isin' },
+    minCols: 3, minRows: 6,
+    defaultCols: 6, defaultRows: 6,
+    painel: { cols: 6, rows: 6 },
+    estados: [
+      { id: 'normal',   rotulo: 'Sem busca' },
+      { id: 'lista',    rotulo: 'Busca em lista' },
+      { id: 'ficha',    rotulo: 'Ficha (popup)' },
+      { id: 'emissor',  rotulo: 'Por emissor' },
+      { id: 'paste',    rotulo: 'Colar lista' },
+      { id: 'dv',       rotulo: 'Dígito errado' },
+      { id: 'loading',  rotulo: 'Carregando' },
+      { id: 'empty',    rotulo: 'Vazio' },
+      { id: 'error',    rotulo: 'Erro' },
+    ],
+  },
 ];
 
 /* Título exibido acima dos widgets na apresentação. */

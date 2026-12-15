@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de ISIN · Versão final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties   (versão final: widgets/consultar-isin/proposta-a-ficha.html + busca por emissor e CETIP, e por lista)
+  title:        string                       = "Consulta de ISIN"
+  minCols:      3   (332px; o software não deixa reduzir abaixo disso)
+  minRows:      6   (464px; a lista rola dentro do widget)
+  colSpan:      3..12                        = 6
+  rows:         6..                          = 6
+  buscarPor:    "isin"|"emissor"|"cetip"     = "isin"   (valor inicial; o usuário troca no widget)
+  maxCodigos:   number                       = 50       (códigos por lista; sugestão)
+  porPagina:    number                       = 50       (ISINs carregados por vez, como na página)
+  estados:      normal · lista · ficha · emissor · paste · dv · loading · empty · error
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 6;
+  --hit: #cdeefa; --tile: #e8eef6; --warn-bg: #fff4ee;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: var(--hit); color: var(--gs-navy); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 240px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--gs-primary); border-radius: 18px; overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 36ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); row-gap: calc(var(--gutter) + 22px); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter)); }
+.panel .slot { width: auto; height: auto; margin-top: 22px; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 8px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; position: relative; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 240px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 0 4px; border-radius: 2px; text-decoration: none; white-space: nowrap; }
+.btn-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.state-box { min-height: 200px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 24px 8px 16px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 30ch; overflow-wrap: anywhere; }
+.state-box small { font-size: 12px; line-height: 16px; max-width: 34ch; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* busca (campo "filled" da página) */
+.find { position: sticky; top: 0; z-index: 2; background: #fff; padding: 0 0 8px; }
+.search { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent); transition: box-shadow var(--gs-dur-fast) var(--gs-ease); }
+.search:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.search.bad { box-shadow: inset 0 -2px 0 var(--gs-danger); }
+.search .lbl { position: absolute; left: 38px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gs-text-strong); pointer-events: none; }
+.search input { display: block; width: 100%; height: 48px; border: 0; background: transparent; padding: 16px 40px 2px 38px; text-overflow: ellipsis; font-size: 15px; font-weight: 700; letter-spacing: .6px; color: var(--gs-ink); text-transform: uppercase; font-variant-numeric: tabular-nums; border-radius: 3px 3px 0 0; }
+.search input::placeholder { color: #737b86; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.search input:focus { outline: none; }
+.search .clear { position: absolute; right: 8px; top: 8px; }
+.find-meta .bad { color: var(--gs-danger); font-weight: 700; }
+mark { background: var(--hit); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px var(--hit); }
+
+/* ───────────── Proposta A: ficha ───────────── */
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 8px; min-height: 52px; border-bottom: 1px solid var(--gs-border); border-radius: 4px; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.rows li:last-child .row { border-bottom-color: transparent; }
+.row:hover, .row:has(.row-btn:focus-visible) { background: #f1f5fa; }
+.row-btn { all: unset; cursor: pointer; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--gs-ink); letter-spacing: .4px; font-variant-numeric: tabular-nums; }
+.row-btn::after { content: ""; position: absolute; inset: 0; border-radius: 4px; }
+.row-btn:focus-visible::after { outline: 2px solid var(--gs-accent); outline-offset: -2px; }
+.row-sub { display: block; font-size: 12.5px; line-height: 17px; color: var(--gs-text); overflow-wrap: anywhere; }
+.row-end { display: inline-flex; align-items: center; gap: 8px; color: var(--gs-primary); }
+.cat { display: inline-block; font-size: 10px; line-height: 20px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-navy); background: var(--tile); border-radius: var(--gs-radius-badge); padding: 0 8px; white-space: nowrap; }
+.mais { display: grid; justify-items: center; padding: 10px 0 4px; }
+
+.sheet { display: grid; gap: 14px; padding-top: 2px; }
+/* identidade: o que é, de quem é, e o dado que define o ativo */
+.id-panel { background: var(--gs-bg-subtle); border-radius: 6px; padding: 12px 8px 12px 14px; display: grid; gap: 2px; }
+.id-top { display: flex; align-items: center; gap: 8px; }
+.id-code { flex: 1; min-width: 0; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: 1.2px; color: var(--gs-ink); font-variant-numeric: tabular-nums; }
+.id-code ~ .icon-btn:hover { background: rgba(0,44,99,.08); }
+.copied { font-size: 11px; font-weight: 700; color: var(--gs-success); opacity: 0; transition: opacity var(--gs-dur-fast) var(--gs-ease); white-space: nowrap; }
+.copied.on { opacity: 1; }
+.id-name { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--gs-navy); overflow-wrap: anywhere; padding-right: 6px; }
+.id-meta { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12.5px; line-height: 18px; padding-right: 6px; }
+.id-meta b { font-weight: 700; color: var(--gs-text-strong); }
+.id-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--gs-text-strong); padding-right: 6px; }
+.id-kind .cat { background: #fff; box-shadow: inset 0 0 0 1px var(--gs-border); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 6px 0 0; padding-top: 10px; border-top: 1px solid var(--gs-border); }
+.fact { min-width: 0; padding: 0 12px; border-left: 1px solid var(--gs-border); }
+.fact:first-child { padding-left: 0; border-left: 0; }
+.fact dt { font-size: 11.5px; line-height: 15px; color: var(--gs-text); white-space: nowrap; }
+.fact dd { margin: 2px 0 0; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--gs-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* demais campos: rótulo à esquerda, valor à direita, como uma ficha técnica */
+.groups { display: grid; gap: 14px; }
+.grp h3 { margin: 0 0 2px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--gs-navy); }
+.grp dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
+.kv { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--gs-border); min-height: 33px; }
+.kv dt { font-size: 12.5px; line-height: 18px; color: var(--gs-text); }
+.kv dd { margin: 0; font-size: 13.5px; line-height: 19px; font-weight: 700; color: var(--gs-text-strong); text-align: right; overflow-wrap: anywhere; max-width: 62%; }
+.kv dd.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ok-hint { color: var(--gs-success); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.dv-warn { display: grid; grid-template-columns: auto 1fr; gap: 10px; background: var(--warn-bg); border-radius: 4px; padding: 10px 12px; font-size: 13px; line-height: 19px; color: var(--gs-text-strong); }
+.dv-warn svg { color: var(--gs-danger); margin-top: 1px; }
+.dv-warn b { color: var(--gs-ink); }
+
+@container wg (width >= 560px) { .id-panel { padding: 14px 10px 14px 18px; } .id-code { font-size: 22px; } .fact { padding: 0 20px; } }
+
+/* ───────────── Versão final: tipo de busca, lista de códigos e resultado ───────────── */
+.wg-title { white-space: normal; }
+.state-box .btn-outline svg { color: inherit; }
+.busca { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px; }
+.por { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); }
+.por:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.por .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; pointer-events: none; }
+.por select { display: block; width: 100%; height: 48px; border: 0; background: transparent; appearance: none; padding: 16px 26px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); border-radius: 3px 3px 0 0; cursor: pointer; }
+.por select:focus { outline: none; }
+.por select:disabled { opacity: 1; cursor: default; }
+.por svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+.search .lbl { left: 10px; }
+.search input { padding: 16px 36px 2px 10px; font-size: 14px; letter-spacing: .4px; }
+.search .clear { right: 2px; }
+.find { padding-bottom: 4px; }
+.find-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding-top: 4px; font-size: 12px; line-height: 16px; }
+.find-meta .btn-text { flex: none; margin-right: -4px; }
+.btn-text:disabled, .btn-outline:disabled { color: var(--gs-text-muted); border-color: var(--gs-border); background: #fff; cursor: default; text-decoration: none; }
+.menu button:disabled { color: var(--gs-text-muted); cursor: default; }
+.menu small { display: block; padding: 6px 14px 2px; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+.row.miss { background: var(--warn-bg); }
+.row.miss .code { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--gs-ink); letter-spacing: .4px; overflow-wrap: anywhere; }
+.out { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--gs-radius-badge); background: var(--gs-danger); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
+.row.emi { background: var(--gs-bg-subtle); margin-top: 2px; }
+.row.emi:hover { background: #eef3f9; }
+.row.emi .row-btn { font-size: 13.5px; line-height: 18px; color: var(--gs-navy); letter-spacing: 0; overflow-wrap: anywhere; }
+.row.emi .row-end svg { transition: transform var(--gs-dur-fast) var(--gs-ease); transform: rotate(90deg); }
+.row.emi .row-btn[aria-expanded=true] { color: var(--gs-navy); }
+.row.emi.on .row-end svg { transform: rotate(-90deg); }
+/* popup da ficha */
+.pop { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: var(--gs-radius-md); box-shadow: 0 12px 40px rgba(0,44,99,.28); color: var(--gs-text); overflow: hidden; }
+.pop[open] { display: flex; flex-direction: column; animation: pop var(--gs-dur-fast) var(--gs-ease); }
+.pop::backdrop { background: rgba(0,44,99,.45); }
+@keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+.pop-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--gs-border); }
+.pop-head h2 { margin: 0; font-size: 16px; line-height: 20px; color: var(--gs-navy); }
+.pop-body { flex: 1; min-height: 0; overflow: auto; padding: 16px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+@media (width < 420px) { .pop-body { padding: 12px; } .pop .facts { grid-template-columns: auto auto; margin-right: 0; } .pop .fact { padding: 0 0 0 10px; } .pop .fact:first-child { padding: 0 10px 0 0; } .pop .fact dd { font-size: 14px; } }
+.pop-foot { flex: none; padding: 12px 16px; border-top: 1px solid var(--gs-border); font-size: 12px; line-height: 16px; }
+.paste { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.paste label { font-size: 14px; line-height: 20px; color: var(--gs-text-strong); }
+.paste textarea { flex: 1; min-height: 90px; width: 100%; resize: none; border: 0; border-bottom: 1px solid var(--gs-accent); border-radius: 3px 3px 0 0; background: var(--gs-bg-subtle); padding: 10px; font-size: 14px; font-weight: 700; line-height: 20px; color: var(--gs-text-strong); }
+.paste textarea::placeholder { font-weight: 400; color: var(--gs-text); }
+.paste textarea:focus { outline: none; border-bottom-width: 2px; }
+.paste-info { margin: 0; min-height: 32px; font-size: 12px; line-height: 16px; }
+.paste-info.err { color: var(--gs-danger); }
+.paste-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="app-top"><b>Área do Gestor</b><span>Versão final</span></header>
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#consultar-isin">Entrega</a> › Consulta de ISIN</div>
+  <h1>Consulta de ISIN</h1>
+  <p>Pesquise por <b>ISIN</b>, <b>emissor</b> ou <b>código CETIP</b>, um de cada vez ou <b>colando uma lista</b>. Sem busca, o widget lista todos os ISINs ativos, de 50 em 50: no fim da rolagem aparece <b>Ver mais 50</b>. Cada ISIN abre a ficha num popup, só com os campos preenchidos. É o mesmo layout da largura mínima (3 colunas × 6 linhas) até 12 colunas.</p>
+</section>
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="3" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <label class="ctl"><span class="ctl-lbl">Altura</span>
+    <input type="range" id="rows" min="6" max="11" value="6" aria-describedby="rowsOut">
+    <output id="rowsOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg"><button type="button" data-v="normal" aria-pressed="true">Sem busca</button><button type="button" data-v="lista" aria-pressed="false">Busca em lista</button><button type="button" data-v="ficha" aria-pressed="false">Ficha (popup)</button><button type="button" data-v="emissor" aria-pressed="false">Por emissor</button><button type="button" data-v="paste" aria-pressed="false">Colar lista</button><button type="button" data-v="dv" aria-pressed="false">Dígito errado</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button></div></div>
+  <p class="demo-note">Dados fictícios: 151 ISINs de 6 emissores. Experimente PETR, VALE16 ou BRB3SA.</p>
+</div>
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>Na largura mínima (3 colunas), com 7 e com 12 colunas, todos com a mesma altura.</p>
+  <div class="panel" id="panel"></div>
+</section>
+<script>
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const sv = (d, s = 18, w = 1.5) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  isin: sv('<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M7 9v6M9.5 9v6M12.5 9v6M15 9v6M17 9v6"/>'),
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 16),
+  x: sv('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
+  arrow: sv('<path d="M5 12h14M13 6l6 6-6 6"/>', 14, 1.8),
+  down: sv('<path d="m6 9 6 6 6-6"/>', 16, 1.8),
+  right: sv('<path d="m9 6 6 6-6 6"/>', 16, 1.8),
+  left: sv('<path d="m15 6-6 6 6 6"/>', 14, 1.8),
+  copy: sv('<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>', 16),
+  refresh: sv('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>', 16),
+  download: sv('<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>', 16),
+  okc: sv('<circle cx="12" cy="12" r="8"/><path d="m8.5 12.2 2.3 2.3 4.7-5"/>', 14, 1.8),
+  warn: sv('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 16),
+  paste: sv('<path d="M9 5H6v15h12V5h-3"/><path d="M9 3.5h6v3H9zM12 10v6m-3-3h6"/>', 16),
+  empty: sv('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>', 40, 1.2),
+  error: sv('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
+};
+
+/* ───────────── Dados (fictícios, no formato da página) ─────────────
+   Os 33 campos e rótulos são os da tabela de /home/consultar-isin. "-" = vazio na base. */
+const CAMPOS = { isin: 'Código ISIN', nome: 'Nome do Emissor', cnpj: 'CNPJ do Emissor', acao: 'Ação Sofrida', emissor: 'Emissor', cfi: 'Código CFI',
+  dataEmissao: 'Data Emissão', taxa: 'Taxa Juros (%)', vn: 'Valor Nominal (R$)', strike: 'Preço Exercício (R$)', indexador: 'Indexador',
+  pctIdx: 'Percentual Indexador (%)', cetip: 'Código CETIP', tipoAtivo: 'Tipo Ativo', categoria: 'Código Categoria', especie: 'Código Espécie',
+  numEmissao: 'Número Emissão', numSerie: 'Número Série', tipoEmissao: 'Tipo Emissão', objeto: 'Tipo Ativo Objeto', entrega: 'Tipo Entrega',
+  tipoFundo: 'Tipo Fundo', tipoJuros: 'Tipo Juros', mercado: 'Tipo Mercado', status: 'Status ISIN', politicaInv: 'Tipo Política de Investimento do Fundo',
+  tipoVenc: 'Tipo Vencimento', politicaDist: 'Tipo Política de Distribuição de Fundos', forma: 'Tipo Forma', estilo: 'Tipo Estilo Opção',
+  serieOpcao: 'Número de Série de Opção', freqJuros: 'Código Frequência de Juros', primJuros: 'Data Primeiro Pagamento de Juros' };
+const EMISSORES = {
+  PETR: { nome: 'PETROLEO BRASILEIRO S.A. PETROBRAS', cnpj: '33.000.167/0001-01' },
+  VALE: { nome: 'VALE S.A.', cnpj: '33.592.510/0001-54' },
+  B3SA: { nome: 'B3 S.A. - BRASIL, BOLSA, BALCAO', cnpj: '09.346.601/0001-25' },
+  ITUB: { nome: 'ITAU UNIBANCO HOLDING S.A.', cnpj: '60.872.504/0001-23' },
+  HZSC: { nome: 'HORIZONTE COMPANHIA SECURITIZADORA', cnpj: '41.208.355/0001-70' },
+  ATLF: { nome: 'ATLAS LOGISTICA FUNDO DE INVESTIMENTO IMOBILIARIO', cnpj: '44.019.672/0001-08' },
+};
+const IPCA = 'Índice Nacional de Preços ao Consumidor Amplo – IBGE', CDI = 'Taxa CDI CETIP', PRE = 'Taxa Pré-Fixada';
+const acao = (e, cfi, esp) => ({ emissor: e, cfi, categoria: 'Renda Variável', especie: esp, forma: 'Nominativo' });
+const deb = (e, o) => ({ emissor: e, categoria: 'Renda Fixa', especie: 'Debêntures', cfi: 'DBFUFR', vn: '1.000,00', tipoJuros: 'Exponencial', tipoVenc: 'Vencimento Fixo', freqJuros: 'Semestral', forma: 'Nominativo', ...o });
+const opc = (e, o) => ({ emissor: e, categoria: 'Opções', cfi: 'OCEPSR', objeto: 'Ações', estilo: 'Europeu', entrega: 'Física', mercado: 'Opções', especie: 'Opção de Compra', ...o });
+const BASE = [
+  ['BRPETRACNOR', acao('PETR', 'ESVUFR', 'Ordinárias')],
+  ['BRPETRACNPR', { ...acao('PETR', 'EPNNPR', 'Preferenciais'), acao: 'Alterado' }],
+  ['BRPETRDBS0B', deb('PETR', { dataEmissao: '15/09/2022', numEmissao: '9', numSerie: '1', indexador: IPCA, pctIdx: '100,00', taxa: '5,9113', cetip: 'PETR19', primJuros: '15/03/2023' })],
+  ['BRPETRDBS0C', deb('PETR', { dataEmissao: '15/09/2022', numEmissao: '9', numSerie: '2', indexador: IPCA, pctIdx: '100,00', taxa: '6,0402', cetip: 'PETR29', primJuros: '15/03/2023' })],
+  ['BRPETRDBS0D', deb('PETR', { dataEmissao: '10/04/2024', numEmissao: '10', numSerie: '1', indexador: CDI, pctIdx: '100,00', taxa: '0,9500', cetip: 'PETR1A', tipoVenc: 'Resgate Antecipado', primJuros: '10/10/2024' })],
+  ['BRPETRO1L38', opc('PETR', { dataEmissao: '18/11/2026', strike: '38,50', serieOpcao: 'PETRA385' })],
+  ['BRPETRO1L40', opc('PETR', { dataEmissao: '18/11/2026', strike: '40,00', serieOpcao: 'PETRA400' })],
+  ['BRPETRO1X36', opc('PETR', { dataEmissao: '18/11/2026', strike: '36,00', serieOpcao: 'PETRM360', especie: 'Opção de Venda', cfi: 'OPEPSR' })],
+  ['BRVALEACNOR', acao('VALE', 'ESVUFR', 'Ordinárias')],
+  ['BRVALEDBS0A', deb('VALE', { dataEmissao: '20/06/2023', numEmissao: '6', numSerie: '1', indexador: IPCA, pctIdx: '100,00', taxa: '5,6127', cetip: 'VALE16', primJuros: '20/12/2023' })],
+  ['BRVALEO1L62', opc('VALE', { dataEmissao: '18/11/2026', strike: '62,00', serieOpcao: 'VALEA620' })],
+  ['BRVALEO1X58', opc('VALE', { dataEmissao: '18/11/2026', strike: '58,00', serieOpcao: 'VALEM580', especie: 'Opção de Venda', cfi: 'OPEPSR' })],
+  ['BRB3SAACNOR', { ...acao('B3SA', 'ESVUFR', 'Ordinárias'), acao: 'Alterado' }],
+  ['BRB3SADBS0E', deb('B3SA', { dataEmissao: '02/05/2024', numEmissao: '5', numSerie: '1', indexador: CDI, pctIdx: '100,00', taxa: '0,8800', cetip: 'B3SA15', primJuros: '02/11/2024' })],
+  ['BRB3SADBS0F', deb('B3SA', { dataEmissao: '02/05/2024', numEmissao: '5', numSerie: '2', indexador: CDI, pctIdx: '100,00', taxa: '1,0500', cetip: 'B3SA25', primJuros: '02/11/2024' })],
+  ['BRB3SAO1L12', opc('B3SA', { dataEmissao: '18/11/2026', strike: '12,50', serieOpcao: 'B3SAA125' })],
+  ['BRITUBACNOR', acao('ITUB', 'ESVUFR', 'Ordinárias')],
+  ['BRITUBACNPR', acao('ITUB', 'EPNNPR', 'Preferenciais')],
+  ['BRITUBLF0A2', { emissor: 'ITUB', categoria: 'Renda Fixa', especie: 'Letra Financeira', cfi: 'DBVUFR', vn: '50.000,00', dataEmissao: '14/03/2025', indexador: CDI, pctIdx: '104,50', tipoJuros: 'Exponencial', tipoVenc: 'Vencimento Fixo', freqJuros: 'Anual', primJuros: '14/03/2026', cetip: '25C00412871', forma: 'Escritural' }],
+  ['BRHZSCCRI01', { emissor: 'HZSC', categoria: 'Renda Fixa', especie: 'Certificado de Recebíveis Imobiliários', cfi: 'DAFSFR', vn: '1.000,00', dataEmissao: '27/08/2025', numEmissao: '12', numSerie: '1', indexador: IPCA, pctIdx: '100,00', taxa: '7,2500', tipoJuros: 'Exponencial', tipoVenc: 'Plano de Amortização', freqJuros: 'Mensal', primJuros: '27/09/2025', cetip: '25H1923004', forma: 'Escritural', acao: 'Alterado' }],
+  ['BRHZSCCRI02', { emissor: 'HZSC', categoria: 'Renda Fixa', especie: 'Certificado de Recebíveis Imobiliários', cfi: 'DAFSFR', vn: '1.000,00', dataEmissao: '27/08/2025', numEmissao: '12', numSerie: '2', indexador: CDI, pctIdx: '100,00', taxa: '2,1000', tipoJuros: 'Exponencial', tipoVenc: 'Plano de Amortização com Resgate Antecipado', freqJuros: 'Mensal', primJuros: '27/09/2025', cetip: '25H1923005', forma: 'Escritural' }],
+  ['BRHZSCCRA01', { emissor: 'HZSC', categoria: 'Renda Fixa', especie: 'Certificado de Recebíveis do Agronegócio', cfi: 'DAFSFR', vn: '1.000,00', dataEmissao: '05/02/2026', numEmissao: '3', numSerie: '1', indexador: PRE, pctIdx: '-', taxa: '13,4000', tipoJuros: 'Exponencial', tipoVenc: 'Vencimento Fixo', freqJuros: 'Semestral', primJuros: '05/08/2026', cetip: 'CRA026000A1', forma: 'Escritural' }],
+  ['BRATLFCTF00', { emissor: 'ATLF', categoria: 'Veículos de Investimento Coletivo', especie: 'Cotas', cfi: 'CBCIRU', tipoFundo: 'Fechado', politicaInv: 'Renda', politicaDist: 'Distribuição Mensal', dataEmissao: '11/07/2023', forma: 'Escritural' }],
+];
+/* séries geradas para a lista passar de uma página */
+const tem = new Set(BASE.map(b => b[0])), mais = (cod, o) => { if (!tem.has(cod)) BASE.push([cod, o]); }, n2 = n => String(n).padStart(2, '0');
+for (let k = 24; k <= 60; k++) {
+  mais('BRPETRO1L' + k, opc('PETR', { dataEmissao: '18/11/2026', strike: k + ',00', serieOpcao: `PETRA${k}0` }));
+  mais('BRPETRO1X' + k, opc('PETR', { dataEmissao: '18/11/2026', strike: k + ',00', serieOpcao: `PETRM${k}0`, especie: 'Opção de Venda', cfi: 'OPEPSR' }));
+}
+const CRI = BASE.find(b => b[0] === 'BRHZSCCRI01')[1], CRA = BASE.find(b => b[0] === 'BRHZSCCRA01')[1];
+for (let k = 3; k <= 40; k++) mais('BRHZSCCRI' + n2(k), { ...CRI, acao: 'Incluído', numEmissao: String(12 + (k - 1 >> 1)), numSerie: String(2 - k % 2), cetip: '25H1923' + String(k + 3).padStart(3, '0') });
+for (let k = 2; k <= 20; k++) mais('BRHZSCCRA' + n2(k), { ...CRA, numEmissao: String(k + 2), cetip: `CRA0260${n2(k)}A1` });
+BASE.sort((a, b) => a[0] < b[0] ? -1 : 1);
+const L2N = c => /[A-Z]/.test(c) ? String(c.charCodeAt(0) - 55) : c;
+function isinDV(base) { const d = [...base].map(L2N).join(''); let s = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2 === 0) { n *= 2; if (n > 9) n -= 9; } s += n; } return String((10 - s % 10) % 10); }
+const ISINS = BASE.map(([b, o]) => { const e = EMISSORES[o.emissor];
+  const r = { isin: b + isinDV(b), nome: e.nome, cnpj: e.cnpj, acao: 'Incluído', tipoEmissao: 'Doméstica', status: 'Isin Novo', ...o };
+  Object.keys(CAMPOS).forEach(k => { if (r[k] == null || r[k] === '') r[k] = '-'; }); return r; });
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/consultar-isin';
+const ATUALIZADO = '10/12/2026 às 08:31';
+
+/* grupos da ficha: rótulos exatos da página, sem o bloco de identificação do topo */
+const GRUPOS = [
+  { id: 'identificacao', t: 'Identificação', k: ['cfi', 'categoria', 'especie', 'tipoAtivo', 'cetip', 'tipoEmissao', 'forma', 'status', 'acao'] },
+  { id: 'emissao', t: 'Emissão', k: ['dataEmissao', 'numEmissao', 'numSerie', 'vn', 'tipoVenc'] },
+  { id: 'remuneracao', t: 'Remuneração', k: ['indexador', 'pctIdx', 'taxa', 'tipoJuros', 'freqJuros', 'primJuros'] },
+  { id: 'opcao', t: 'Opção', k: ['objeto', 'strike', 'estilo', 'serieOpcao', 'entrega', 'mercado'] },
+  { id: 'fundo', t: 'Fundo', k: ['tipoFundo', 'politicaInv', 'politicaDist'] },
+];
+const NUMERICOS = new Set(['dataEmissao', 'numEmissao', 'numSerie', 'vn', 'pctIdx', 'taxa', 'primJuros', 'strike', 'cnpj']);
+
+/* ───────────── Utilidades ───────────── */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+function hl(text, q) { if (!q) return esc(text); const i = text.indexOf(q); if (i < 0) return esc(text); return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); }
+const resumo = r => r.categoria === 'Opções' ? `${r.especie} · R$ ${r.strike}` : r.categoria === 'Renda Fixa' ? `${r.especie}${r.numSerie !== '-' ? ` · ${r.numEmissao}ª emissão, série ${r.numSerie}` : ''}` : r.especie;
+/* checa o formato e o dígito verificador (padrão ISO 6166) */
+function checaISIN(q) {
+  if (q.length !== 12) return null;
+  if (!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(q)) return { ok: false, motivo: 'formato' };
+  const dv = isinDV(q.slice(0, 11));
+  return dv === q[11] ? { ok: true } : { ok: false, motivo: 'dv', esperado: dv };
+}
+
+/* ───────────── Busca: um código ou uma lista, por ISIN, emissor ou CETIP ───────────── */
+const MAX = 50, PAG = 50;
+const POR = {
+  isin: { aba: 'ISIN', rotulo: 'Código ISIN', ex: 'Ex.: BRPETRACNPR6', colar: 'Cole os códigos ISIN, um por linha.', exLista: 'BRPETRACNPR6\nBRVALEACNOR0', um: 'código', varios: 'códigos' },
+  emissor: { aba: 'Emissor', rotulo: 'Código ou nome', ex: 'Ex.: PETR', colar: 'Cole os códigos ou nomes dos emissores, um por linha.', exLista: 'PETR\nVALE S.A.', um: 'emissor', varios: 'emissores' },
+  cetip: { aba: 'CETIP', rotulo: 'Código CETIP', ex: 'Ex.: PETR19', colar: 'Cole os códigos CETIP, um por linha.', exLista: 'PETR19\n25H1923004', um: 'código', varios: 'códigos' },
+};
+const fmt = new Intl.NumberFormat('pt-BR');
+const plural = (n, um, varios) => `${fmt.format(n)} ${n === 1 ? um : varios}`;
+const limpa = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const nomeNorm = s => limpa(s).replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const CABECALHO = new Set(['CODIGO', 'ISIN', 'CETIP', 'EMISSOR', 'CODIGO EMISSOR', 'NOME DO EMISSOR']);
+/* ISIN e CETIP: espaço também separa. Emissor: o nome pode ter espaços, então ele só separa quando todos os pedaços têm 4 caracteres (PETR VALE). */
+function ler(texto, por) {
+  let t = limpa(texto).split(/[\n\r,;\t]+/);
+  if (por === 'emissor') t = t.map(nomeNorm).flatMap(p => { const s = p.split(' '); return s.length > 1 && s.every(x => x.length === 4) ? s : [p]; });
+  else t = t.flatMap(p => p.split(/\s+/)).map(norm);
+  const todos = t.filter(p => p && !CABECALHO.has(p)), termos = [...new Set(todos)];
+  return { termos, repetidos: todos.length - termos.length };
+}
+/* um termo → { termo, rs, erro }: rs = ISINs encontrados; erro = motivo quando o código nem chega a ser consultado */
+function consultar(termo, por) {
+  if (termo.length < 3) return { termo, rs: [], erro: 'É necessário inserir 3 caracteres ou mais' };
+  if (por === 'isin') {
+    if (termo.length > 12) return { termo, rs: [], erro: 'Um ISIN tem 12 caracteres' };
+    const c = checaISIN(termo);
+    if (c && !c.ok) return { termo, rs: [], motivo: c.motivo, esperado: c.esperado, erro: c.motivo === 'dv' ? `O dígito final deveria ser ${c.esperado}` : 'Formato de ISIN inválido' };
+    return { termo, rs: ISINS.filter(r => r.isin.includes(termo)) };
+  }
+  if (por === 'cetip') { const ex = ISINS.filter(r => r.cetip === termo); return { termo, rs: ex.length ? ex : ISINS.filter(r => r.cetip !== '-' && r.cetip.includes(termo)) }; }
+  return { termo, rs: ISINS.filter(r => EMISSORES[termo] ? r.emissor === termo : nomeNorm(r.nome).includes(termo)) };
+}
+
+/* ───────────── Widget ───────────── */
+let uid = 0;
+const instances = [];
+const fix = s => { const b = s.slice(0, 11); return b + isinDV(b); };
+function createWidget(slot, props = {}) {
+  const w = { id: 'w' + (++uid), slot, state: 'normal', title: 'Consulta de ISIN', por: props.por || 'isin', q: props.q ?? '',
+    abertos: null, pag: {}, pasting: false, texto: '' };
+  instances.push(w);
+  w.pop = document.createElement('dialog'); w.pop.className = 'pop'; w.pop.setAttribute('aria-labelledby', w.id + '-ph'); document.body.append(w.pop);
+  w.pop.addEventListener('click', e => { if (e.target === w.pop || e.target.closest('[data-act=pop-close]')) w.pop.close(); else if (e.target.closest('[data-act=copy]')) copiarISIN(w, e.target.closest('[data-act=copy]').dataset.isin); });
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('input', e => {
+    if (e.target.matches('[data-q]')) { nova(w, e.target.value); renderResult(w); }
+    else if (e.target.matches('[data-ta]')) { w.texto = e.target.value; previa(w); }
+  });
+  slot.addEventListener('change', e => { if (e.target.matches('[data-por]')) { w.por = e.target.value; if (!w.pasting) nova(w, w.q); renderBody(w, '[data-por]'); } });
+  slot.addEventListener('paste', e => onPaste(w, e));
+  slot.addEventListener('submit', e => e.preventDefault());
+  slot.addEventListener('keydown', e => onKey(w, e));
+  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) closeMenu(w); });
+  render(w);
+  return w;
+}
+function nova(w, q) { w.q = q; w.abertos = null; w.pag = {}; }
+
+function render(w) {
+  const busy = w.state === 'loading';
+  const grupo = (t, act) => `<small>${t}</small>${['CSV', 'XLSX', 'TXT'].map(f => `<button role="menuitem" data-act="${act}" data-f="${f.toLowerCase()}">${I.download} ${f}</button>`).join('')}`;
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${I.isin}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}</h2>
+        <div class="wg-sub num">Atualizado em 10/12/2026 às 08:31</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${esc(w.title)}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">${grupo('Exportar consulta', 'export')}<hr>${grupo('Exportar base completa', 'export-base')}</div>
+    <div class="wg-body"></div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num" data-foot role="status"></span>
+    </footer>
+  </section>`;
+  renderBody(w);
+}
+const porView = (w, off) => `<div class="por"><span class="lbl">Buscar por</span><select data-por aria-label="Buscar por" ${off ? 'disabled' : ''}>${Object.entries(POR).map(([k, p]) => `<option value="${k}" ${k === w.por ? 'selected' : ''}>${p.aba}</option>`).join('')}</select>${I.down}</div>`;
+
+function renderBody(w, focus) {
+  const body = w.slot.querySelector('.wg-body'), p = POR[w.por];
+  body.scrollTop = 0;
+  if (w.pasting) {
+    body.innerHTML = `<form class="paste">${porView(w)}<label for="${w.id}-ta">${p.colar}</label>
+      <textarea id="${w.id}-ta" data-ta spellcheck="false" aria-describedby="${w.id}-pi" placeholder="${p.exLista}">${esc(w.texto)}</textarea>
+      <p class="paste-info num" id="${w.id}-pi" role="status"></p>
+      <div class="paste-foot"><button type="button" class="btn-text" data-act="paste-cancel">Cancelar</button><button type="button" class="btn-outline num" data-act="paste-go">Pesquisar</button></div></form>`;
+    w.rs = []; foot(w, 'Somente ISINs ativos'); previa(w);
+  } else {
+    const off = w.state === 'loading' || w.state === 'error';
+    body.innerHTML = `<div class="find" role="search"><div class="busca">${porView(w, off)}
+      <div class="search"><span class="lbl">${p.rotulo}</span><input data-q value="${esc(w.q)}" placeholder="${p.ex}" aria-label="${p.rotulo}, um ou vários separados por vírgula" aria-describedby="${w.id}-hint" autocomplete="off" spellcheck="false" ${off ? 'disabled' : ''}></div></div>
+      <div class="find-meta"><span data-hint id="${w.id}-hint" class="num" aria-live="polite"></span><button type="button" class="btn-text" data-act="paste" ${off ? 'disabled' : ''}>${I.paste} <span data-paste-lbl>Colar lista</span></button></div></div>
+      <div data-out></div>`;
+    renderResult(w);
+  }
+  if (focus) w.slot.querySelector(focus)?.focus({ preventScroll: true });
+}
+function foot(w, t) { w.slot.querySelector('[data-foot]').textContent = t; w.slot.querySelectorAll('[data-act=export]').forEach(b => { b.disabled = !w.rs.length || !w.q.trim(); }); w.slot.querySelectorAll('[data-act=export-base]').forEach(b => { b.disabled = w.state === 'loading' || w.state === 'error'; }); }
+
+function renderResult(w) {
+  const $ = s => w.slot.querySelector(s), out = $('[data-out]'); if (!out) return;
+  const search = $('.search'), hint = $('[data-hint]'), p = POR[w.por], busca = !!w.q.trim();
+  const on = w.state === 'normal';
+  if (busca && on && !$('.clear')) search.insertAdjacentHTML('beforeend', `<button type="button" class="icon-btn clear" data-act="clear" aria-label="Limpar busca">${I.x}</button>`);
+  if ((!busca || !on) && $('.clear')) $('.clear').remove();
+  search.classList.remove('bad'); hint.className = 'num'; hint.textContent = ''; w.rs = [];
+  const { termos } = ler(w.q, w.por);
+  $('[data-paste-lbl]').textContent = termos.length > 1 ? 'Editar lista' : 'Colar lista';
+  const pronto = t => { foot(w, t || 'Somente ISINs ativos'); };
+
+  if (w.state === 'loading') { out.innerHTML = skeleton(); return pronto(); }
+  if (w.state === 'error') {
+    out.innerHTML = `<div class="state-box">${I.error}<p>Não foi possível consultar.</p><small>O serviço de consulta não respondeu a tempo. Tente de novo em instantes.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+    return pronto();
+  }
+  /* 50 por vez: o botão fica no fim da lista */
+  const pagina = (rs, k, de = '') => { const n = w.pag[k] || PAG, falta = rs.length - n;
+    return { ver: rs.slice(0, n), botao: falta > 0 ? `<li class="mais"><button type="button" class="btn-outline num" data-act="mais" data-k="${k}">Ver mais ${fmt.format(Math.min(PAG, falta))}${de}</button></li>` : '' }; };
+  const lista = (rs, q, antes = '') => { const g = pagina(rs, '*'); w.rs = rs;
+    out.innerHTML = `<ul class="rows" aria-label="${busca ? 'Resultado da consulta' : 'Todos os ISINs ativos'}">${antes}${g.ver.map(r => rowView(r, q, w)).join('')}${g.botao}</ul>`;
+    pronto(g.botao ? `${fmt.format(g.ver.length)} de ${plural(rs.length, 'ISIN', 'ISINs')}` : plural(rs.length, 'ISIN', 'ISINs')); };
+  const curto = termos.length === 1 && termos[0].length < 3;
+  if (!termos.length || curto) {
+    hint.textContent = curto ? 'É necessário inserir 3 caracteres ou mais' : 'Um ou vários, separados por vírgula';
+    return lista(ISINS, '');
+  }
+  if (termos.length > MAX) {
+    search.classList.add('bad'); hint.className = 'num bad'; hint.textContent = `${fmt.format(termos.length)} ${p.varios}: o máximo é ${MAX} por vez`;
+    out.innerHTML = ''; return pronto();
+  }
+
+  const cs = termos.map(t => consultar(t, w.por)), um = cs.length === 1 ? cs[0] : null;
+  const vistos = new Map(); cs.forEach(c => c.rs.forEach(r => vistos.has(r.isin) || vistos.set(r.isin, r)));
+  const rs = [...vistos.values()], faltam = cs.filter(c => !c.rs.length), achou = cs.length - faltam.length;
+
+  /* resumo da consulta */
+  if (um) hint.textContent = !rs.length ? 'Nenhum resultado' : plural(rs.length, 'ISIN encontrado', 'ISINs encontrados');
+  else hint.innerHTML = `${achou} de ${plural(cs.length, p.um, p.varios)} com resultado`;
+
+  if (um && um.erro) {
+    search.classList.add('bad'); hint.className = 'num bad'; hint.textContent = um.motivo === 'dv' ? 'Dígito verificador não confere' : 'Formato de ISIN inválido';
+    const prox = um.motivo === 'dv' && ISINS.find(r => r.isin.slice(0, 11) === um.termo.slice(0, 11));
+    out.innerHTML = `<div class="dv-warn" role="alert">${I.warn}<div>${um.motivo === 'dv'
+      ? `O último caractere de <b class="num">${esc(um.termo)}</b> deveria ser <b class="num">${um.esperado}</b>. Confira se o código foi copiado inteiro.`
+      : 'Um ISIN tem 2 letras do país, 9 letras ou números e 1 dígito no final.'}${prox ? `<div><button type="button" class="btn-text" data-act="usar" data-isin="${prox.isin}" style="margin-left:-4px">Usar ${prox.isin} ${I.right}</button></div>` : ''}</div></div>`;
+    return pronto();
+  }
+  if (!rs.length && um) {
+    out.innerHTML = `<div class="state-box">${I.empty}<p>Nenhum ISIN ativo para “${esc(w.q.trim())}”.</p><small>A consulta retorna somente ISINs com status ativo. Confira o código ou troque o tipo de busca.</small><button class="btn-outline" data-act="clear">${I.x} Limpar busca</button></div>`;
+    return pronto();
+  }
+  if (um && w.por === 'isin' && rs[0].isin === um.termo) hint.innerHTML = `<span class="ok-hint">${I.okc} ISIN válido e ativo</span>`;
+
+  const miss = faltam.map(c => `<li><div class="row miss"><div style="min-width:0"><span class="code num">${esc(c.termo)}</span><span class="row-sub">${esc(c.erro || 'Inativo ou inexistente na base')}</span></div><span class="out">${c.erro ? 'Inválido' : 'Não encontrado'}</span></div></li>`).join('');
+  if (w.por !== 'emissor') return lista(rs, um ? um.termo : '', miss);
+  const es = [...new Set(rs.map(r => r.emissor))], ab = w.abertos || (w.abertos = new Set(es.length === 1 ? es : []));
+  const linhas = es.map(e => { const g = rs.filter(r => r.emissor === e), on = ab.has(e), pg = pagina(g, e, es.length > 1 ? ` de ${e}` : '');
+      return `<li data-head><div class="row emi ${on ? 'on' : ''}"><div style="min-width:0"><button type="button" class="row-btn" data-act="emi" data-emi="${e}" aria-expanded="${on}">${esc(g[0].nome)}</button><span class="row-sub num">${e} · ${g[0].cnpj} · ${plural(g.length, 'ISIN', 'ISINs')}</span></div><span class="row-end">${I.right}</span></div></li>${on ? pg.ver.map(r => rowView(r, '', w)).join('') + pg.botao : ''}`; }).join('');
+  out.innerHTML = `<ul class="rows" aria-label="Resultado da consulta">${miss}${linhas}</ul>`;
+  w.rs = rs; pronto();
+}
+const skeleton = () => `<div aria-hidden="true">${[62, 48, 70, 54].map(x => `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 8px;border-bottom:1px solid var(--gs-border)"><div style="flex:1;display:grid;gap:7px"><div class="sk" style="height:13px;width:110px"></div><div class="sk" style="height:10px;width:${x}%"></div></div><div class="sk" style="height:20px;width:84px;border-radius:24px"></div></div>`).join('')}</div><span class="sr" role="status">Consultando…</span>`;
+
+function rowView(r, q, w) {
+  const cetip = r.cetip !== '-' ? `CETIP ${w.por === 'cetip' ? hl(r.cetip, q) : esc(r.cetip)} · ` : '';
+  return `<li><div class="row"><div style="min-width:0"><button type="button" class="row-btn" data-act="pick" data-isin="${r.isin}" aria-haspopup="dialog" aria-describedby="${w.id}-${r.isin}">${w.por === 'isin' ? hl(r.isin, q) : r.isin}</button>
+    <span class="row-sub num" id="${w.id}-${r.isin}">${w.por === 'emissor' && w.q.trim() ? '' : `${esc(r.emissor)} · `}${cetip}${esc(resumo(r))}</span></div>
+    <span class="row-end"><span class="cat">${esc(r.categoria === 'Veículos de Investimento Coletivo' ? 'Fundo' : r.categoria)}</span>${I.right}</span></div></li>`;
+}
+const IDX = { [IPCA]: 'IPCA', [CDI]: 'CDI', [PRE]: 'Pré' };
+function remuneracao(r) {
+  const i = IDX[r.indexador] || r.indexador;
+  return i === 'Pré' ? `${r.taxa}% pré` : r.taxa !== '-' && r.pctIdx === '100,00' ? `${i} + ${r.taxa}%` : `${r.pctIdx}% ${i}`;
+}
+/* o dado que define o ativo, por categoria; esses campos saem dos grupos para não repetir */
+function fatos(r) {
+  const f = (l, v, k) => ({ l, v, k: [].concat(k) });
+  if (r.categoria === 'Renda Fixa') return [f('Remuneração', remuneracao(r), ['taxa', 'pctIdx']), f(CAMPOS.vn, r.vn, 'vn')];
+  if (r.categoria === 'Opções') return [f(CAMPOS.strike, r.strike, 'strike'), f(CAMPOS.estilo, r.estilo, 'estilo')];
+  if (r.categoria === 'Veículos de Investimento Coletivo') return [f(CAMPOS.tipoFundo, r.tipoFundo, 'tipoFundo'), f(CAMPOS.cfi, r.cfi, 'cfi')];
+  return [f(CAMPOS.cfi, r.cfi, 'cfi'), f(CAMPOS.forma, r.forma, 'forma')];
+}
+function sheetView(w, r) {
+  const fs = fatos(r).filter(x => x.v && x.v !== '-');
+  const fora = new Set(['categoria', 'especie', ...fs.flatMap(x => x.k)]);
+  const grupos = GRUPOS.map(g => ({ ...g, f: g.k.filter(k => r[k] !== '-' && !fora.has(k)) })).filter(g => g.f.length);
+  const cat = r.categoria === 'Veículos de Investimento Coletivo' ? 'Fundo' : r.categoria;
+  return `<article class="sheet" aria-labelledby="${w.id}-code">
+    <div class="id-panel">
+      <div class="id-top"><div class="id-code" id="${w.id}-code"><span class="sr">Código ISIN </span>${r.isin}</div>
+        <span class="copied" data-copied aria-live="polite"></span><button class="icon-btn" data-act="copy" data-isin="${r.isin}" aria-label="Copiar ISIN ${r.isin}" title="Copiar ISIN">${I.copy}</button></div>
+      <div class="id-name">${esc(r.nome)}</div>
+      <div class="id-meta num"><span>Emissor <b>${esc(r.emissor)}</b></span><span>CNPJ <b>${esc(r.cnpj)}</b></span></div>
+      <div class="id-kind"><span class="cat">${esc(cat)}</span><span>${esc(r.especie)}</span></div>
+      ${fs.length ? `<dl class="facts">${fs.map(x => `<div class="fact"><dt>${x.l}</dt><dd>${esc(x.v)}</dd></div>`).join('')}</dl>` : ''}
+    </div>
+    <div class="groups">${grupos.map(g => `<section class="grp" aria-labelledby="${w.id}-${g.id}"><h3 id="${w.id}-${g.id}">${g.t}</h3><dl>${g.f.map(k => `<div class="kv"><dt>${CAMPOS[k]}</dt><dd class="${NUMERICOS.has(k) ? 'n' : ''}">${esc(r[k])}</dd></div>`).join('')}</dl></section>`).join('')}</div>
+  </article>`;
+}
+
+/* ───────────── Colar lista ───────────── */
+function previa(w) {
+  const info = w.slot.querySelector('.paste-info'); if (!info) return;
+  const { termos, repetidos } = ler(w.texto, w.por), n = termos.length, p = POR[w.por], demais = n > MAX, nada = !!w.texto.trim() && !n;
+  info.classList.toggle('err', demais || nada);
+  info.textContent = demais ? `${plural(n, p.um, p.varios)}. O máximo é ${MAX} por vez.` : nada ? 'Nenhum código reconhecido no texto.'
+    : !n ? `Também separados por vírgula ou ponto e vírgula. Até ${MAX} por vez.`
+    : plural(n, p.um, p.varios) + (repetidos ? ` · ${plural(repetidos, 'repetido ignorado', 'repetidos ignorados')}` : '');
+  const b = w.slot.querySelector('[data-act=paste-go]'); b.disabled = !n || demais; b.textContent = n ? `Pesquisar ${fmt.format(n)}` : 'Pesquisar';
+}
+function abrirColar(w, texto) { w.pasting = true; w.texto = texto; renderBody(w, '[data-ta]'); }
+function fecharColar(w) { w.pasting = false; w.texto = ''; renderBody(w, '[data-act=paste]'); }
+function pesquisarLista(w) {
+  const { termos } = ler(w.texto, w.por); if (!termos.length || termos.length > MAX) return;
+  nova(w, termos.join(', ')); w.pasting = false; w.texto = ''; load(w);
+}
+/* lista colada no campo abre o Colar lista preenchido; se todos forem ISINs completos, o tipo passa para ISIN */
+function onPaste(w, e) {
+  if (!e.target.matches('[data-q], [data-ta]')) return;
+  const t = e.clipboardData.getData('text'), is = ler(t, 'isin').termos, soISIN = is.length > 0 && is.every(x => checaISIN(x)?.ok);
+  const troca = soISIN && w.por !== 'isin' && !(w.pasting ? w.texto : w.q).trim();
+  if (troca) w.por = 'isin';
+  if (w.pasting) { if (troca) { e.preventDefault(); abrirColar(w, t); } return; }
+  if (ler(t, w.por).termos.length > 1) { e.preventDefault(); abrirColar(w, t); }
+  else if (troca) { e.preventDefault(); nova(w, t.trim()); renderBody(w, '[data-q]'); }
+}
+
+/* ───────────── Popup da ficha ───────────── */
+function abrirFicha(w, isin) {
+  const r = ISINS.find(x => x.isin === isin);
+  w.pop.innerHTML = `<header class="pop-head"><h2 id="${w.id}-ph">Ficha do ISIN</h2><button type="button" class="icon-btn" data-act="pop-close" aria-label="Fechar">${I.x}</button></header>
+    <div class="pop-body">${sheetView(w, r)}</div>
+    <footer class="pop-foot num">${Object.keys(CAMPOS).filter(k => r[k] !== '-').length} de 33 campos preenchidos</footer>`;
+  if (!w.pop.open) w.pop.showModal();
+}
+function copiarISIN(w, isin) {
+  copiar(isin, w.pop).then(ok => { const c = w.pop.querySelector('[data-copied]'); if (!c) return; c.textContent = ok ? 'Copiado' : 'Não copiado'; c.classList.add('on'); setTimeout(() => c.classList.remove('on'), 1600); });
+}
+
+/* ───────────── Interação ───────────── */
+function onKey(w, e) {
+  if (e.key === 'Escape') {
+    if (closeMenu(w)) { w.slot.querySelector('[data-act=menu]').focus(); return; }
+    if (w.pasting) return fecharColar(w);
+    if (e.target.matches('[data-q]') && w.q) { e.preventDefault(); nova(w, ''); e.target.value = ''; renderResult(w); }
+    return;
+  }
+  if (w.pasting) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); pesquisarLista(w); } return; }
+  const campo = e.target.matches('[data-q]'), bs = [...w.slot.querySelectorAll('.rows li:not([hidden]) .row-btn')];
+  if (campo && e.key === 'Enter') { e.preventDefault(); if (w.q.trim()) (bs.find(b => b.dataset.act === 'pick') || bs[0])?.click(); }
+  else if (campo && e.key === 'ArrowDown') { e.preventDefault(); bs[0]?.focus(); }
+  else if (e.target.matches('.row-btn') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault(); const i = bs.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+    (i < 0 ? w.slot.querySelector('[data-q]') : bs[Math.min(i, bs.length - 1)]).focus();
+  }
+}
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!e.target.closest('.menu')) closeMenu(w); return; }
+  const act = b.dataset.act, $ = s => w.slot.querySelector(s);
+  if (act === 'menu') { const m = $('.menu'), open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button:not(:disabled)')?.focus(); return; }
+  closeMenu(w);
+  if (act === 'clear') { nova(w, ''); renderBody(w, '[data-q]'); }
+  else if (act === 'usar') { nova(w, b.dataset.isin); renderBody(w, '[data-q]'); }
+  else if (act === 'pick') abrirFicha(w, b.dataset.isin);
+  else if (act === 'emi') { const k = b.dataset.emi; w.abertos.has(k) ? w.abertos.delete(k) : w.abertos.add(k); const t = $('.wg-body').scrollTop; renderResult(w); $('.wg-body').scrollTop = t; $(`[data-emi="${k}"]`).focus({ preventScroll: true }); }
+  else if (act === 'mais') {
+    const k = b.dataset.k, t = $('.wg-body').scrollTop, ant = b.closest('li').previousElementSibling.querySelector('.row-btn').dataset.isin;
+    w.pag[k] = (w.pag[k] || PAG) + PAG; renderResult(w); $('.wg-body').scrollTop = t;
+    $(`.row-btn[data-isin="${ant}"]`).closest('li').nextElementSibling.querySelector('.row-btn').focus({ preventScroll: true });
+  }
+  else if (act === 'retry') load(w);
+  else if (act === 'paste') abrirColar(w, ler(w.q, w.por).termos.length > 1 ? ler(w.q, w.por).termos.join('\n') : '');
+  else if (act === 'paste-cancel') fecharColar(w);
+  else if (act === 'paste-go') pesquisarLista(w);
+  else if (act === 'export' || act === 'export-base') {
+    const f = b.dataset.f, ks = Object.keys(CAMPOS), sep = f === 'txt' ? '\t' : ';';
+    if (f === 'xlsx') { $('[data-foot]').textContent = 'XLSX é gerado na aplicação'; return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [ks.map(k => CAMPOS[k]), ...(act === 'export' ? w.rs : ISINS).map(r => ks.map(k => r[k]))].map(l => l.join(sep)).join('\n')], { type: 'text/plain' }));
+    a.download = `consulta-isin.${f}`; a.click(); URL.revokeObjectURL(a.href);
+  }
+}
+function closeMenu(w) { const m = w.slot.querySelector('.menu'); if (!m || !m.classList.contains('open')) return false; m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); return true; }
+function load(w) { w.state = 'loading'; render(w); clearTimeout(w.timer); w.timer = setTimeout(() => { w.state = 'normal'; render(w); w.slot.querySelector('[data-q]')?.focus({ preventScroll: true }); }, 900); }
+/* sem a API (http ou iframe sem permissão), copia por um campo temporário */
+async function copiar(texto, raiz = document.body) {
+  try { await navigator.clipboard.writeText(texto); return true; } catch {
+    const foco = document.activeElement, ta = document.createElement('textarea');
+    ta.value = texto; ta.style.cssText = 'position:fixed;top:0;opacity:0'; raiz.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); foco?.focus(); return ok;
+  }
+}
+
+/* ───────────── Demonstração ───────────── */
+const LISTA = ['BRPETRACNPR6', fix('BRVALEDBS0A'), fix('BRB3SAACNOR'), fix('BRMGLUACNOR'), fix('BRHZSCCRI01'), fix('BRITUBLF0A2'), fix('BRATLFCTF00')];
+const DEMO = {
+  normal: {}, loading: {}, error: {}, ficha: {}, lista: { q: LISTA.join(', ') }, emissor: { por: 'emissor', q: 'PETR' },
+  paste: { por: 'cetip', q: '', pasting: true, texto: 'PETR19\nVALE16\n25H1923004\nCRA026000A1\nPETR19' },
+  dv: { q: 'BRPETRACNPR3' }, empty: { q: 'BRMGLU' },
+};
+(function demo() {
+  const $ = id => document.getElementById(id), colW = s => s * 100 + (s - 1) * 16, main = $('main'), span = $('span'), rows = $('rows');
+  const setSpan = () => { const s = +span.value; main.style.width = colW(s) + 'px'; $('spanOut').textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; };
+  const setRows = () => { const n = +rows.value; document.documentElement.style.setProperty('--rows', n); $('rowsOut').textContent = `${n} linhas · ${n * 80 - 16}px · mínimo ${rows.min} linhas`; };
+  span.addEventListener('input', setSpan); rows.addEventListener('input', setRows); setSpan(); setRows();
+  createWidget(main);
+  [+span.min, 7, 12].forEach(s => {
+    const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+    slot.innerHTML = `<span class="tag">${s} colunas</span><div style="height:100%"></div>`; $('panel').append(slot); createWidget(slot.lastChild);
+  });
+  $('stateSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v;
+    $('stateSeg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    instances.forEach(w => { clearTimeout(w.timer); w.pop.close(); nova(w, ''); Object.assign(w, { por: 'isin', pasting: false, texto: '', state: v === 'loading' || v === 'error' ? v : 'normal' }, DEMO[v]); render(w); });
+    if (v === 'ficha') abrirFicha(instances[0], fix('BRHZSCCRI01'));
+  });
+})();
+
+</script>
+<script src="../embed.js"></script>
+</body>
+</html>
