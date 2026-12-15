@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Limites de Posições · Ativos acompanhados · Versão final</title>
+<title>Limite de Posições · Versão final</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
 <!--
 @widget-properties   (versão final, a partir de widgets/limites-posicoes/proposta-b-acompanhados.html)
-  title:        string                                  = "Ativos acompanhados"
+  title:        string                                  = "Limite de Posições"
   minCols:      4                                       (largura mínima: 4 colunas = 448px; o software não deixa reduzir abaixo disso)
   minRows:      5                                       (altura mínima: 5 linhas de 80px = 384px; o que não cabe vira "Mostrar mais")
   colSpan:      4..12                                   = 6
@@ -213,7 +213,7 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
 
 <section class="demo-head">
   <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#limites-posicoes">Entrega</a> › Limites de Posições</div>
-  <h1>Limites de Posições · Ativos acompanhados</h1>
+  <h1>Limite de Posições</h1>
   <p>O operador mantém, em cada mercado, uma lista dos ativos que negocia e vê o L1 e o L2 de todos de uma vez, numa única visão (tipo, natureza e nível). Ao trocar a visão, todas as linhas são recalculadas juntas, e cada linha abre o detalhe por nível. É o mesmo layout da largura mínima (4 colunas × 5 linhas) até 12 colunas: ao crescer, o widget só estica. Versão final, a partir da proposta B.</p>
 </section>
 
@@ -321,7 +321,7 @@ let uid = 0;
 const instances = [];
 
 function createWidget(slot, props = {}) {
-  const w = { id: 'wb' + (++uid), slot, state: 'normal', mkt: props.mercado || 'listado', title: props.title || 'Ativos acompanhados',
+  const w = { id: 'wb' + (++uid), slot, state: 'normal', mkt: props.mercado || 'listado', title: props.title || 'Limite de Posições',
     watchBy: { listado: [...(props.ativos || WATCH0.listado)], balcao: [...WATCH0.balcao] }, tipo: props.tipo || 'OPÇÃO AÇÃO', nat: props.natureza || 'COMPRADO', nivel: props.nivel || 'AG1',
     open: new Set(), showAll: false, adding: false, addQ: '', viewOpen: false, flash: false };
   instances.push(w);

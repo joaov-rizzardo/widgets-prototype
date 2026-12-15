@@ -1,4 +1,4 @@
-# Widget "Ativos acompanhados" (Limites de Posições): instruções para agentes
+# Widget "Limite de Posições": instruções para agentes
 
 Você vai implementar este widget na aplicação real **Área do Gestor (B3)**. A referência visual e de comportamento
 é o protótipo `limites-posicoes.html` (nesta pasta). Abra `../devs.html#limites-posicoes` para ver o widget em
@@ -89,7 +89,7 @@ Se algum campo não existir no backend, **não invente**: reporte.
 
 1. **Header** (mín. 60px, padding `12px 8px 12px 16px`):
    - ícone de marcador num quadrado navy de 32px, raio 4px;
-   - título "Ativos acompanhados" + contador "(N)" em peso 400;
+   - título "Limite de Posições" + contador "(N)" em peso 400;
    - subtítulo 12px: "Listado · Atualizado em 09/12/2026 às 00:00" (o mercado sem a palavra "Mercado", para a data
      caber inteira no mínimo);
    - à direita, o botão **+** (abre o popover, §5.3) e o botão **⋯** (menu de exportação, §5.4), ambos de 32px.
@@ -191,7 +191,7 @@ São o **valor inicial**. O usuário muda mercado, visão e lista dentro do card
 
 | Propriedade | Tipo | Padrão |
 |---|---|---|
-| `title` | string | `"Ativos acompanhados"` |
+| `title` | string | `"Limite de Posições"` |
 | `minCols` / `minRows` | number | `4` / `5` |
 | `colSpan` | 4..12 | `6` |
 | `rows` | 5.. | `6` |

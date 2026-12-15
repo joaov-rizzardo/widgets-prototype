@@ -8,7 +8,7 @@
  * Esquema:
  * {
  *   id:          'limites-posicoes',          // nome dos arquivos em widgets/
- *   titulo:      'Limites de Posições · Ativos acompanhados',
+ *   titulo:      'Limite de Posições',
  *   origem:      { pagina: 'Limites de Posições', url: 'https://…' },
  *   minCols: 4, minRows: 5,                   // tamanho mínimo (o painel não deixa reduzir abaixo)
  *   defaultCols: 6, defaultRows: 6,           // tamanho inicial
@@ -19,7 +19,7 @@
 window.CATALOGO = [
   {
     id: 'limites-posicoes',
-    titulo: 'Limites de Posições · Ativos acompanhados',
+    titulo: 'Limite de Posições',
     origem: { pagina: 'Limites de Posições', url: 'https://areadogestor-cer.b3.com.br/home/limites-posicoes' },
     minCols: 4, minRows: 5,
     defaultCols: 6, defaultRows: 6,

@@ -28,7 +28,7 @@ Os widgets mostram **só limites** (L1, L2, Free Float). A página não tem a po
 
 A proposta C (consulta em frase) foi descartada.
 
-**Escolhida: B · Ativos acompanhados.** A versão final está em [`entrega/widgets/limites-posicoes.html`](../../entrega/widgets/limites-posicoes.html) (guia em `entrega/devs.html#limites-posicoes`). Na versão final entraram o controle de altura e o popover **Adicionar ativos** (busca + lista de tickers com marcação, preso ao botão +, no lugar do campo que empurrava a tabela); o menu ⋯ ficou só com **Exportar CSV, TXT e XLSX** (os formatos da página); o subtítulo mostra só "Listado"/"Balcão" para a data caber inteira na largura mínima.
+**Escolhida: B · Ativos acompanhados.** O título passou a **"Limite de Posições"**. A versão final está em [`entrega/widgets/limites-posicoes.html`](../../entrega/widgets/limites-posicoes.html) (guia em `entrega/devs.html#limites-posicoes`). Na versão final entraram o controle de altura e o popover **Adicionar ativos** (busca + lista de tickers com marcação, preso ao botão +, no lugar do campo que empurrava a tabela); o menu ⋯ ficou só com **Exportar CSV, TXT e XLSX** (os formatos da página); o subtítulo mostra só "Listado"/"Balcão" para a data caber inteira na largura mínima.
 
 Cada widget tem **um único layout** do tamanho mínimo até 12 colunas: ao crescer, ele só estica (CLAUDE.md §3.4). O tamanho mínimo está declarado no comentário `@widget-properties` no topo de cada HTML, para ser aplicado depois como limite no software do painel.
 
