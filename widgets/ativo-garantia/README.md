@@ -28,6 +28,8 @@ Os widgets **não comparam** uma quantidade do gestor com o limite; mostram só 
 
 ## Propostas
 
+**Escolhida: A · Minhas garantias, com a lista da proposta B.** A versão final está em [`entrega/widgets/ativo-garantia.html`](../../entrega/widgets/ativo-garantia.html) (guia em `entrega/devs.html#ativo-garantia`). O layout e o mínimo (**3 × 6**) são os da proposta A. O título passou de "Minhas garantias" para **"Ativos Aceitos em Garantia"**, o nome da página. Da B vieram **Colar lista** (tickers ou ISINs, inclusive colunas de planilha, somados à lista do usuário) e **Copiar lista** (a tabela com os limites, pronta para colar numa planilha). O menu ⋯ ficou só com as exportações: saíram Atualizar, Configurar widget e Abrir página completa, como nos outros widgets da entrega. Também saiu o estado **Desatualizado**. A versão final tem cinco estados: **normal, colar lista, carregando, vazio e erro**.
+
 | | Arquivo | Pergunta que responde | Tamanho mínimo |
 |---|---|---|---|
 | A | [proposta-a-carteira.html](proposta-a-carteira.html) | "Qual o limite dos ativos que eu uso? Algum saiu da lista?" | **3 col × 6 linhas** (332 × 464px) |

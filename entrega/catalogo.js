@@ -61,6 +61,21 @@ window.CATALOGO = [
       { id: 'detail',   rotulo: 'Linha aberta' },
     ],
   },
+  {
+    id: 'ativo-garantia',
+    titulo: 'Ativos Aceitos em Garantia',
+    origem: { pagina: 'Ativos Aceitos em Garantia', url: 'https://areadogestor-cer.b3.com.br/home/ativo-garantia' },
+    minCols: 3, minRows: 6,
+    defaultCols: 6, defaultRows: 6,
+    painel: { cols: 6, rows: 6 },
+    estados: [
+      { id: 'normal',   rotulo: 'Normal' },
+      { id: 'paste',    rotulo: 'Colar lista' },
+      { id: 'loading',  rotulo: 'Carregando' },
+      { id: 'empty',    rotulo: 'Vazio' },
+      { id: 'error',    rotulo: 'Erro' },
+    ],
+  },
 ];
 
 /* Título exibido acima dos widgets na apresentação. */

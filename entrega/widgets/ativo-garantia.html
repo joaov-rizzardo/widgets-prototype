@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ativos Aceitos em Garantia · Versão final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700&display=swap" rel="stylesheet">
+<!--
+@widget-properties   (versão final: widgets/ativo-garantia/proposta-a-carteira.html + colar e copiar lista da proposta B)
+  title:        string                            = "Ativos Aceitos em Garantia"
+  minCols:      3   (332px; o software não deixa reduzir abaixo disso)
+  minRows:      6   (linhas de 80px; o que não cabe vira "Mostrar mais")
+  colSpan:      3..12                            = 6
+  rows:         6..                              = 6
+  ativos:       string[] (lista do usuário)      = ["PETR4","VALE3","ITUB4",…]
+  estados:      normal · paste · loading · empty · error
+-->
+<style>
+:root {
+  --gs-navy: #002c63; --gs-navy-alt: #023375; --gs-ink: #1a2e4a;
+  --gs-primary: #0063de; --gs-accent: #00b0e6; --gs-accent-soft: #67a4e0;
+  --gs-success: #008750; --gs-danger: #cc4400; --gs-warning: #fa7c4a;
+  --gs-text: #666e7a; --gs-text-strong: #40444d; --gs-text-muted: rgba(102,110,122,.4);
+  --gs-on-dark: #fff; --gs-on-dark-muted: rgba(255,255,255,.7);
+  --gs-bg: #fff; --gs-bg-subtle: #f6f6f7; --gs-border: #e3e5e7; --gs-skeleton: #e9ecef;
+  --gs-font: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gs-radius-sm: 3px; --gs-radius-md: 8px; --gs-radius-pill: 42px; --gs-radius-badge: 24px;
+  --gs-ease: cubic-bezier(.2,0,.1,1); --gs-dur-fast: 200ms; --gs-dur: 300ms;
+  --col: 100px; --gutter: 16px; --row: 80px; --rows: 6;
+}
+* { box-sizing: border-box; }
+html { font-family: var(--gs-font); color: var(--gs-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--gs-bg-subtle); font-size: 16px; line-height: 24px; }
+::selection { background: #cdeefa; color: var(--gs-navy); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────────── Demonstração (fora do widget) ───────────── */
+.app-top { background: var(--gs-navy); color: #fff; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.app-top b { font-size: 18px; font-weight: 400; }
+.app-top span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-on-dark-muted); }
+.demo-head { background: var(--gs-bg-subtle); border-bottom: 3px solid var(--gs-border); padding: 16px 32px 20px; }
+.crumb { font-size: 12px; color: var(--gs-navy); }
+.crumb a { color: var(--gs-navy); }
+.demo-head h1 { margin: 6px 0 4px; font-size: 24px; line-height: 26px; color: var(--gs-navy); }
+.demo-head p { margin: 0; color: var(--gs-navy); max-width: 80ch; }
+.demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; padding: 20px 32px; background: #fff; border-bottom: 1px solid var(--gs-border); position: sticky; top: 0; z-index: 20; }
+.ctl { display: grid; gap: 6px; }
+.ctl-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); }
+.ctl output { font-size: 13.5px; color: var(--gs-text); }
+.ctl input[type=range] { width: 260px; accent-color: var(--gs-primary); }
+.seg { display: inline-flex; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 14px; height: 32px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--gs-primary); }
+.seg button[aria-pressed=true] { background: var(--gs-primary); color: #fff; }
+.demo-note { margin-left: auto; font-size: 13.5px; line-height: 20px; max-width: 34ch; }
+.stage-wrap { padding: 32px; overflow-x: auto; }
+.grid12 { position: relative; width: calc(12 * var(--col) + 11 * var(--gutter)); }
+.grid12::before { content: ""; position: absolute; inset: -12px 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,44,99,.045) 0 var(--col), transparent var(--col) calc(var(--col) + var(--gutter))); border-radius: 4px; }
+.slot { position: relative; height: calc(var(--rows) * var(--row) - var(--gutter)); container-type: inline-size; container-name: wg; transition: width var(--gs-dur) var(--gs-ease); }
+.compare { padding: 8px 32px 48px; overflow-x: auto; }
+.compare > h2 { font-size: 16px; color: var(--gs-navy); margin: 0 0 4px; }
+.compare > p { margin: 0 0 20px; font-size: 13.5px; }
+.panel { display: grid; grid-template-columns: repeat(12, var(--col)); gap: var(--gutter); grid-auto-rows: calc(var(--rows) * var(--row) - var(--gutter) + 22px); }
+.panel .slot { width: auto; height: auto; }
+.tag { position: absolute; top: -22px; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gs-text); }
+.panel .slot { margin-top: 22px; }
+.panel { row-gap: calc(var(--gutter) + 22px); }
+
+/* ───────────── Widget: card ───────────── */
+.wg { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: var(--gs-radius-md); box-shadow: 0 1px 2px rgba(0,44,99,.06); position: relative; overflow: hidden; }
+.wg-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 60px; }
+.wg-icon { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--gs-navy); color: #fff; display: grid; place-items: center; }
+.wg-titles { flex: 1; min-width: 0; }
+.wg-title { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--gs-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-sub { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--gs-text-strong); display: grid; place-items: center; cursor: pointer; transition: background var(--gs-dur-fast) var(--gs-ease); }
+.icon-btn:hover { background: rgba(0,44,99,.07); }
+.icon-btn:disabled { color: var(--gs-text-muted); cursor: default; background: transparent; }
+.wg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.wg-foot { flex: none; height: 44px; border-top: 1px solid var(--gs-border); display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.link-cta { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 2px; }
+.link-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.foot-meta { margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: absolute; right: 8px; top: 52px; z-index: 5; min-width: 220px; background: #fff; border: 1px solid var(--gs-border); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,44,99,.14); padding: 4px 0; display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 14px; font-size: 13.5px; line-height: 20px; color: var(--gs-text-strong); text-align: left; cursor: pointer; }
+.menu button:disabled { color: var(--gs-text-muted); cursor: default; background: none; }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--gs-bg-subtle); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--gs-border); margin: 4px 0; }
+
+/* campos "filled" da app */
+.field { position: relative; background: var(--gs-bg-subtle); border-radius: 3px 3px 0 0; box-shadow: inset 0 -1px 0 var(--gs-accent-soft); min-width: 0; }
+.field:focus-within { box-shadow: inset 0 -2px 0 var(--gs-accent); }
+.field .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; line-height: 14px; color: var(--gs-text); pointer-events: none; }
+.field input, .field select { display: block; width: 100%; height: 44px; border: 0; background: transparent; padding: 16px 30px 2px 10px; font-size: 14px; font-weight: 700; color: var(--gs-text-strong); appearance: none; border-radius: 3px 3px 0 0; text-overflow: ellipsis; }
+.field input { text-transform: uppercase; }
+.field input::placeholder { text-transform: none; font-weight: 400; color: #8a919b; }
+.field input:focus, .field select:focus { outline: none; }
+.field svg { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--gs-text-strong); }
+
+.btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--gs-primary); border-radius: var(--gs-radius-pill); background: #fff; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.btn-outline:hover { background: #f0f6fe; }
+.btn-text { border: 0; background: none; color: var(--gs-primary); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 6px 4px; }
+
+/* estados */
+.state-box { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; }
+.state-box svg { color: #a6adb7; }
+.state-box p { margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-text-strong); max-width: 32ch; }
+.state-box small { font-size: 12px; line-height: 16px; }
+.sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.slot, .holder { min-width: 0; }
+.wg-count { font-weight: 400; color: var(--gs-text); }
+.wg-body::-webkit-scrollbar { width: 8px; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); text-align: left; padding: 0 8px 6px; border-bottom: 1px solid var(--gs-border); }
+.tbl td { padding: 0 8px; height: 46px; border-bottom: 1px solid var(--gs-border); font-size: 14px; line-height: 18px; }
+.tbl th.r, .tbl td.r { text-align: right; white-space: nowrap; }
+.tbl tbody tr:nth-child(even) td { background: var(--gs-bg-subtle); }
+.tbl tbody tr:hover td { background: #eef3f9; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tk { display: block; font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; white-space: nowrap; }
+.sec { display: block; font-size: 11px; line-height: 14px; white-space: nowrap; }
+.qty { font-weight: 700; color: var(--gs-ink); }
+.out { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--gs-radius-badge); background: var(--gs-danger); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; }
+.fit-more { margin-top: 6px; min-height: 32px; }
+.btn-text:disabled, .btn-outline:disabled { color: var(--gs-text-muted); border-color: var(--gs-border); cursor: default; background: #fff; }
+.menu small { display: block; padding: 6px 14px 2px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+.tbl th { letter-spacing: .6px; }
+
+.add { position: sticky; top: 0; z-index: 2; background: #fff; padding-bottom: 4px; }
+.add .field input { padding-right: 34px; }
+.bar { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 0 -4px; }
+.bar .btn-text { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; white-space: nowrap; border-radius: 2px; }
+.bar .btn-text:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.paste { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.paste label { font-size: 14px; line-height: 20px; color: var(--gs-text-strong); }
+.paste textarea { flex: 1; min-height: 90px; width: 100%; resize: none; border: 0; border-bottom: 1px solid var(--gs-accent); border-radius: 3px 3px 0 0; background: var(--gs-bg-subtle); padding: 10px; font: inherit; font-size: 14px; font-weight: 700; line-height: 20px; color: var(--gs-text-strong); }
+.paste textarea::placeholder { font-weight: 400; color: var(--gs-text); }
+.paste textarea:focus { outline: none; border-bottom-width: 2px; }
+.paste-info { margin: 0; min-height: 32px; font-size: 12px; line-height: 16px; }
+.paste-info.err { color: var(--gs-danger); }
+.paste-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sugg { z-index: 3; top: 44px; margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--gs-border); border-top: 0; max-height: 220px; overflow: auto; background: #fff; box-shadow: 0 6px 16px rgba(0,44,99,.14); position: absolute; left: 0; right: 0; }
+.sugg button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 10px; border: 0; background: none; text-align: left; cursor: pointer; }
+.sugg button:hover, .sugg button:focus-visible { background: var(--gs-bg-subtle); outline-offset: -2px; }
+.sugg button:disabled { cursor: default; opacity: .55; }
+.sugg .none { padding: 8px 10px; font-size: 13px; }
+.tbl td.act, .tbl th.act { width: 40px; padding: 0; }
+.rm { opacity: .45; }
+tr:hover .rm, .rm:focus-visible { opacity: 1; }
+.wg-title { white-space: normal; }
+.wg-count { white-space: nowrap; }
+@container wg (width < 400px) { .wg-title { font-size: 14px; } }
+.tbl th { line-height: 14px; vertical-align: bottom; }
+.tbl th.r { white-space: normal; }
+.tbl td { padding: 0 6px; }
+.out { letter-spacing: 1px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="app-top"><b>Área do Gestor</b><span>Versão final</span></header>
+<section class="demo-head">
+  <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#ativo-garantia">Entrega</a> › Ativos Aceitos em Garantia</div>
+  <h1>Ativos Aceitos em Garantia</h1>
+  <p>O gestor mantém a lista dos ativos que usa (ou pretende usar) como garantia e vê o limite aceito de cada um. Um ativo que deixa de constar na base aparece como <b>Fora da lista</b>. Adicione um ativo pelo ticker ou ISIN, <b>cole uma lista inteira</b> (inclusive colunas de uma planilha) e <b>copie a lista</b> com os limites. É o mesmo layout da largura mínima (3 colunas × 6 linhas) até 12 colunas. Versão final, a partir da proposta A com a lista da proposta B.</p>
+</section>
+<div class="demo-controls" role="group" aria-label="Controles da demonstração">
+  <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
+    <input type="range" id="span" min="3" max="12" value="6" aria-describedby="spanOut">
+    <output id="spanOut" class="num"></output></label>
+  <label class="ctl"><span class="ctl-lbl">Altura</span>
+    <input type="range" id="rows" min="6" max="11" value="6" aria-describedby="rowsOut">
+    <output id="rowsOut" class="num"></output></label>
+  <div class="ctl"><span class="ctl-lbl">Estado</span>
+    <div class="seg" id="stateSeg"><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="paste" aria-pressed="false">Colar lista</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button></div></div>
+  <p class="demo-note">Dados fictícios: a base é uma amostra, e os totais por categoria seguem a página.</p>
+</div>
+<div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
+<section class="compare" aria-labelledby="cmpTitle">
+  <h2 id="cmpTitle">O mesmo widget num painel de 12 colunas</h2>
+  <p>Na largura mínima (3 colunas), com 7 e com 12 colunas, todos com a mesma altura.</p>
+  <div class="panel" id="panel"></div>
+</section>
+<script>
+/* ───────────── Dados fictícios (amostra, no formato real da página) ───────────── */
+const TOTAIS = { 'Ação': 135, 'ADR': 26, 'BDR': 905, 'Debênture': 103, 'Fundos': 174, 'Unit': 1 };
+const TOTAL = Object.values(TOTAIS).reduce((a, b) => a + b, 0);
+const ATUALIZACAO = '08/12/2026 às 19:00';
+const AVISO = 'Os limites são reavaliados periodicamente de forma a refletir as condições de mercado vigentes.';
+const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/ativo-garantia';
+const fmt = new Intl.NumberFormat('pt-BR');
+const BASE = [];
+(function () {
+  const h = s => { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; };
+  const add = (cat, tk, isin, min, max, fixo) => { const v = fixo || Math.round(Math.exp(Math.log(min) + h(tk) * Math.log(max / min)) / 100) * 100; BASE.push({ cat, tk, isin, qtd: v }); };
+  'PETR3 PETR4 VALE3 ITUB4 ITUB3 BBDC4 BBDC3 BBAS3 ABEV3 WEGE3 B3SA3 RENT3 SUZB3 JBSS3 GGBR4 CSNA3 PRIO3 RADL3 EQTL3 LREN3 VIVT3 TIMS3 CMIG4 CPLE6 ELET3 ELET6 SBSP3 RDOR3 RAIL3 UGPA3 HAPV3 MGLU3 EMBR3 TOTS3 BRFS3 KLBN4 USIM5 BRAP4 CSAN3 VBBR3'.split(' ')
+    .forEach(t => add('Ação', t, 'BR' + t.slice(0, 4) + 'ACN' + (t.endsWith('3') ? 'OR' : 'PR') + (h(t + 'd') * 9 | 0), 4e6, 1.2e8, { PETR3: 29620000, PETR4: 108667000 }[t]));
+  [['PETR3 BZ', 'US71654V4086', 62828000], ['PETR4 BZ', 'US71654V1017', 23975000], ['VALE3 BZ', 'US91912E1055'], ['ITUB4 BZ', 'US4655621062'], ['BBDC4 BZ', 'US0594603039'], ['ABEV3 BZ', 'US02319V1035'], ['GGBR4 BZ', 'US3737371050'], ['SUZB3 BZ', 'US86959K1051']]
+    .forEach(([t, i, q]) => add('ADR', t, i, 2e6, 3e7, q));
+  [['A1AP34', 12173000], ['A1CR34', 803000], ['A1DC34', 3791000], ['A1DI34', 4269000], ['A1DM34', 4192000], ['A1EE34', 794000], ['A1EG34', 2205000], ['A1EN34', 543000], ['A1EP34', 2645000], ['A1FL34', 307000], ['A1GI34', 1932000], ['A1GN34', 362000], ['A1LB34', 9831000], ['AAPL34'], ['MSFT34'], ['AMZO34'], ['GOGL34'], ['NVDC34'], ['TSLA34'], ['M1TA34'], ['NFLX34'], ['DISB34'], ['COCA34'], ['JPMC34']]
+    .forEach(([t, q]) => add('BDR', t, 'BR' + t.slice(0, 4) + 'BDR' + String(h(t + 'd') * 1000 | 0).padStart(3, '0'), 3e5, 1.4e7, q));
+  [['PETR17', 'BRPETRDBS0B4', 51800], ['PETR26', 'BRPETRDBS092', 56200], ['PETR27', 'BRPETRDBS0C2', 50100], ['VALE29', 'BRVALEDBS028'], ['ELET42', 'BRELETDBS0H1'], ['CMIG27', 'BRCMIGDBS0G9'], ['SBSPC4', 'BRSBSPDBS0D3'], ['RDORB6', 'BRRDORDBS0A7'], ['ENGIC0', 'BREGIEDBS0F4'], ['TAEE18', 'BRTAEEDBS0C1']]
+    .forEach(([t, i, q]) => add('Debênture', t, i, 2e4, 4e5, q));
+  [['03BKETF11', 'BR03BKCTF019', 342500], ['10BKETF11', 'BR10BKCTF006', 194800], ['3PREETF11', 'BR3PRECTF003', 194900], ['5PREETF11', 'BR5PRECTF008', 1651900], ['BOVA11', 'BRBOVACTF003'], ['SMAL11', 'BRSMALCTF004'], ['IVVB11', 'BRIVVBCTF001'], ['HASH11', 'BRHASHCTF007'], ['KNRI11', 'BRKNRICTF007'], ['HGLG11', 'BRHGLGCTF004'], ['XPML11', 'BRXPMLCTF000'], ['MXRF11', 'BRMXRFCTF008'], ['B5P211', 'BRB5P2CTF002'], ['IMAB11', 'BRIMABCTF004']]
+    .forEach(([t, i, q]) => add('Fundos', t, i, 2e5, 2e7, q));
+  add('Unit', 'TAEE11', 'BRTAEECDAM10', 0, 0, 7412000);
+})();
+const POR_TK = Object.fromEntries(BASE.map(a => [a.tk, a]));
+const POR_ISIN = Object.fromEntries(BASE.map(a => [a.isin, a]));
+const busca = q => { q = q.trim().toUpperCase(); return q.length < 3 ? [] : BASE.filter(a => a.tk.includes(q) || a.isin.includes(q)).sort((a, b) => (b.tk.startsWith(q) - a.tk.startsWith(q)) || a.tk.localeCompare(b.tk)); };
+
+/* ───────────── Ícones (traço 1.5, outline) ───────────── */
+const svg = (p, s = 16, w = 1.5) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" aria-hidden="true">${p}</svg>`;
+const I = {
+  shield: svg('<path d="M12 3 4.5 6v5.500c0 4.5 3 8 7.500 9.500 4.500-1.500 7.500-5 7.500-9.500V6Z"/><path d="m8.5 12 2.5 2.500 4.500-5"/>', 18),
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 14, 1.8),
+  x: svg('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
+  refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>'),
+  download: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="1.500"/><path d="M5 15H4V4h11v1"/>'),
+  paste: svg('<path d="M9 5H6v15h12V5h-3"/><path d="M9 3.500h6v3H9zM12 10v6m-3-3h6"/>'),
+  empty: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>', 40, 1.2),
+  error: svg('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, um, varios) => `${fmt.format(n)} ${n === 1 ? um : varios}`;
+function download(nome, linhas, sep = ';', mime = 'text/csv') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + linhas.map(l => l.join(sep)).join('\n')], { type: mime }));
+  a.download = nome; a.click(); URL.revokeObjectURL(a.href);
+}
+const TOTAL_TXT = `${fmt.format(TOTAL)} ativos aceitos`;
+let uid = 0;
+const instances = [];
+
+function createWidget(slot, props = {}) {
+  const w = { id: 'w' + (++uid), slot, state: 'normal', title: props.title || SPEC.title, showAll: false, msg: '' };
+  SPEC.init(w, props);
+  instances.push(w);
+  slot.addEventListener('click', e => onClick(w, e));
+  slot.addEventListener('input', e => SPEC.onInput && SPEC.onInput(w, e));
+  slot.addEventListener('submit', e => e.preventDefault());
+  slot.addEventListener('paste', e => SPEC.onPaste(w, e));
+  slot.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && closeMenu(w)) { w.slot.querySelector('[data-act=menu]').focus(); return; }
+    SPEC.onKey && SPEC.onKey(w, e);
+  });
+  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) closeMenu(w); });
+  new ResizeObserver(() => fit(w)).observe(slot);
+  render(w);
+  return w;
+}
+function render(w, focus) {
+  const busy = w.state === 'loading', off = busy || w.state === 'error';
+  const count = SPEC.count(w);
+  const sk = `<div aria-hidden="true" style="display:grid;gap:20px;padding-top:6px"><div class="sk" style="height:36px"></div>${'<div style="display:grid;grid-template-columns:90px 1fr 80px;gap:16px"><div class="sk" style="height:14px"></div><div></div><div class="sk" style="height:14px"></div></div>'.repeat(6)}</div><span class="sr" role="status">Carregando ativos…</span>`;
+  let body;
+  if (busy) body = sk;
+  else if (w.state === 'error') body = `<div class="state-box">${I.error}<p>Não foi possível carregar os ativos aceitos.</p><small>Verifique a conexão e tente de novo.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
+  else body = SPEC.body(w);
+  const scroll = w.slot.querySelector('.wg-body')?.scrollTop || 0;
+  w.slot.innerHTML = `
+  <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
+    <header class="wg-head">
+      <span class="wg-icon">${I.shield}</span>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}${count == null || off ? '' : ` <span class="wg-count num">(${fmt.format(count)})</span>`}</h2>
+        <div class="wg-sub" title="${AVISO}">Atualizado em ${ATUALIZACAO}</div></div>
+      <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${esc(w.title)}">${I.more}</button>
+    </header>
+    <div class="menu" role="menu">
+      ${SPEC.menu(w, off)}
+      <hr><small>Exportar base completa</small>
+      <button role="menuitem" data-act="export" data-f="csv" ${off ? 'disabled' : ''}>${I.download} CSV</button>
+      <button role="menuitem" data-act="export" data-f="xlsx" ${off ? 'disabled' : ''}>${I.download} XLSX</button>
+      <button role="menuitem" data-act="export" data-f="txt" ${off ? 'disabled' : ''}>${I.download} TXT</button>
+    </div>
+    <div class="wg-body">${body}</div>
+    <footer class="wg-foot">
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <span class="foot-meta num" role="status">${off ? '' : w.msg || TOTAL_TXT}</span>
+    </footer>
+  </section>`;
+  fit(w);
+  w.slot.querySelector('.wg-body').scrollTop = scroll;
+  if (focus) w.slot.querySelector(focus)?.focus();
+}
+/* corta a lista num item inteiro quando não cabe na altura */
+function fit(w) {
+  const body = w.slot.querySelector('.wg-body'); if (!body) return;
+  body.querySelectorAll('.fit-more').forEach(e => e.remove());
+  const list = body.querySelector('[data-fit]'); if (!list) return;
+  const items = [...list.children]; items.forEach(e => { e.hidden = false; });
+  if (w.showAll || !items.length) return;
+  const limit = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
+  if (items[items.length - 1].getBoundingClientRect().bottom <= limit) return;
+  let n = 0;
+  items.forEach(it => { if (it.getBoundingClientRect().bottom > limit - 38) { it.hidden = true; n++; } });
+  if (n) (list.closest('table') || list).insertAdjacentHTML('afterend', `<button class="btn-text fit-more" data-act="all">Mostrar mais ${plural(n, 'ativo', 'ativos')}</button>`);
+}
+function closeMenu(w) {
+  const m = w.slot.querySelector('.menu'); if (!m || !m.classList.contains('open')) return false;
+  m.classList.remove('open'); w.slot.querySelector('[data-act=menu]').setAttribute('aria-expanded', 'false'); return true;
+}
+function flashMsg(w, t) {
+  const put = s => { const el = w.slot.querySelector('.foot-meta'); if (el) el.textContent = s; };
+  clearTimeout(w.timer); w.msg = t; put(t);
+  w.timer = setTimeout(() => { w.msg = ''; if (w.state !== 'loading' && w.state !== 'error') put(TOTAL_TXT); }, 3000);
+}
+/* sem a API (http ou iframe sem permissão), copia por um campo temporário */
+async function copiar(texto) {
+  try { await navigator.clipboard.writeText(texto); return true; } catch {
+    const foco = document.activeElement, ta = document.createElement('textarea');
+    ta.value = texto; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); foco?.focus(); return ok;
+  }
+}
+function load(w) { w.state = 'loading'; render(w); setTimeout(() => { w.state = 'normal'; render(w); }, 900); }
+function onClick(w, e) {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!e.target.closest('.menu')) closeMenu(w); return; }
+  const act = b.dataset.act;
+  if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button:not(:disabled)')?.focus(); return; }
+  closeMenu(w);
+  if (act === 'retry') load(w);
+  else if (act === 'all') { w.showAll = true; render(w); }
+  else if (act === 'export') {
+    const f = b.dataset.f, linhas = [['Categoria', 'Código (Ticker)', 'ISIN', 'Limite (Quantidade)'], ...BASE.map(a => [a.cat, a.tk, a.isin, a.qtd])];
+    if (f === 'xlsx') flashMsg(w, 'XLSX é gerado na aplicação');
+    else download(`ativos-aceitos.${f}`, linhas, f === 'txt' ? '\t' : ';', f === 'txt' ? 'text/plain' : 'text/csv');
+  }
+  else SPEC.onAct(w, act, b);
+}
+
+/* ───────────── Demonstração ───────────── */
+function demo() {
+  const colW = s => s * 100 + (s - 1) * 16;
+  const main = document.getElementById('main'), span = document.getElementById('span'), out = document.getElementById('spanOut');
+  const setSpan = () => { const s = +span.value; main.style.width = colW(s) + 'px'; out.textContent = `${s} colunas · ${colW(s)}px · mínimo ${span.min} colunas`; };
+  span.addEventListener('input', setSpan); setSpan();
+  const rows = document.getElementById('rows'), rowsOut = document.getElementById('rowsOut');
+  const setRows = () => { const n = +rows.value; document.documentElement.style.setProperty('--rows', n); rowsOut.textContent = `${n} linhas · ${n * 80 - 16}px · mínimo ${rows.min} linhas`; instances.forEach(fit); };
+  rows.addEventListener('input', setRows); setRows();
+  createWidget(main);
+  const panel = document.getElementById('panel');
+  [+span.min, 7, 12].forEach(s => {
+    const slot = document.createElement('div'); slot.className = 'slot'; slot.style.gridColumn = `span ${s}`;
+    const holder = document.createElement('div'); holder.className = 'holder'; holder.style.height = '100%';
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = `${s} colunas`;
+    slot.append(tag, holder); panel.append(slot); createWidget(holder);
+  });
+  const seg = document.getElementById('stateSeg');
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    instances.forEach(w => { w.showAll = false; w.state = b.dataset.v === 'paste' ? 'normal' : b.dataset.v; SPEC.demoState(w, b.dataset.v); render(w); SPEC.previa(w); });
+  });
+}
+
+const INICIAIS = ['PETR4', 'VALE3', 'ITUB4', 'AAPL34', 'BOVA11', 'PETR17', 'OIBR3', 'BBAS3', 'WEGE3', 'IVVB11'];
+const EXEMPLO = ['PETR4', 'VALE3', 'ABEV3', 'SUZB3', 'BRVALEDBS028', 'PETR4 BZ', 'AMER3', 'TAEE11', 'XPML11'];
+/* lê um por linha, vírgula, ponto e vírgula ou colunas de planilha. Código fora da base só entra se tiver formato de
+   ticker (termina em número) ou de ISIN; cabeçalhos, nomes e quantidades são ignorados. ISIN conhecido vira ticker. */
+const FORMATO = /^(?:(?=.*[A-Z])[A-Z0-9]{3,9}\d|[A-Z]{4}\d{1,2} BZ|[A-Z]{2}[A-Z0-9]{9}\d)$/;
+function ler(texto) {
+  const saida = new Set();
+  for (const trecho of texto.toUpperCase().split(/[\n\r,;\t]+/))
+    for (const p of trecho.match(/[A-Z0-9]+ BZ\b|[A-Z0-9]+/g) || []) {
+      const a = POR_TK[p] || POR_ISIN[p];
+      if (a) saida.add(a.tk); else if (FORMATO.test(p)) saida.add(p);
+    }
+  return [...saida];
+}
+const SPEC = {
+  title: 'Ativos Aceitos em Garantia',
+  init(w, p) { w.ativos = [...(p.ativos || INICIAIS)]; w.q = ''; w.pasting = false; w.texto = ''; },
+  count: w => w.ativos.length,
+  menu: (w, off) => `<button role="menuitem" data-act="export-list" ${off || !w.ativos.length ? 'disabled' : ''}>${I.download} Exportar minha lista (CSV)</button>`,
+  tabela: w => [['Código (Ticker)', 'Categoria', 'ISIN', 'Limite (Quantidade)'], ...SPEC.ordem(w).map(t => { const a = POR_TK[t]; return a ? [t, a.cat, a.isin, a.qtd] : [t, '-', '-', 'Fora da lista']; })],
+  /* os que estão fora da lista vêm primeiro */
+  ordem: w => [...w.ativos].sort((x, y) => !!POR_TK[x] - !!POR_TK[y]),
+  novos: w => ler(w.texto).filter(t => !w.ativos.includes(t)),
+  colar(w) {
+    return `<form class="paste"><label for="${w.id}-ta">Cole os tickers ou ISINs para adicionar à sua lista.</label>
+      <textarea id="${w.id}-ta" data-ta spellcheck="false" aria-describedby="${w.id}-pi" placeholder="PETR4&#10;VALE3&#10;BRVALEDBS028">${esc(w.texto)}</textarea>
+      <p class="paste-info num" id="${w.id}-pi" role="status"></p>
+      <div class="paste-foot"><button type="button" class="btn-text" data-act="paste-cancel">Cancelar</button><button type="button" class="btn-outline num" data-act="paste-add">Adicionar</button></div></form>`;
+  },
+  previa(w) {
+    const info = w.slot.querySelector('.paste-info'); if (!info) return;
+    const lidos = ler(w.texto).length, n = SPEC.novos(w).length, ja = lidos - n, erro = !!w.texto.trim() && !lidos;
+    info.classList.toggle('err', erro);
+    info.textContent = !w.texto.trim() ? 'Um por linha, separados por vírgula ou em colunas de planilha.' : erro ? 'Nenhum ticker ou ISIN reconhecido no texto.'
+      : [n && plural(n, 'ativo novo', 'ativos novos'), ja && `${fmt.format(ja)} já ${ja === 1 ? 'está' : 'estão'} na lista`].filter(Boolean).join(' · ');
+    const b = w.slot.querySelector('[data-act=paste-add]'); b.disabled = !n; b.textContent = n ? `Adicionar ${fmt.format(n)}` : 'Adicionar';
+  },
+  adicionar(w) {
+    const novos = SPEC.novos(w); if (!novos.length) return;
+    w.ativos.unshift(...novos); w.pasting = false; w.texto = ''; if (w.state === 'empty') w.state = 'normal';
+    render(w, '[data-act=paste]'); w.slot.querySelector('.wg-body').scrollTop = 0;
+    flashMsg(w, plural(novos.length, 'ativo adicionado', 'ativos adicionados'));
+  },
+  body(w) {
+    if (w.pasting) return SPEC.colar(w);
+    const add = `<div class="add"><div class="field"><span class="lbl">Adicionar ativo (ticker ou ISIN)</span><input data-q value="${esc(w.q)}" placeholder="Ex.: ABEV3" autocomplete="off" spellcheck="false" aria-controls="${w.id}-s">${I.search}</div><ul class="sugg" id="${w.id}-s" hidden></ul>
+      <div class="bar"><button type="button" class="btn-text" data-act="paste">${I.paste} Colar lista</button><button type="button" class="btn-text" data-act="copy" ${w.ativos.length ? '' : 'disabled'}>${I.copy} Copiar lista</button></div></div>`;
+    if (!w.ativos.length) return add + `<div class="state-box" style="height:auto">${I.empty}<p>Nenhum ativo na sua lista.</p><small>Busque pelo ticker ou ISIN, ou cole uma lista, para acompanhar o limite aceito.</small></div>`;
+    return add + `<table class="tbl"><caption class="sr">Limite aceito em garantia dos meus ativos</caption><thead><tr><th scope="col">Ativo</th><th scope="col" class="r">Limite (Quantidade)</th><th scope="col" class="act"><span class="sr">Remover</span></th></tr></thead><tbody data-fit>${SPEC.ordem(w).map(t => { const a = POR_TK[t]; return `<tr><td><span class="tk">${t}</span><span class="sec">${a ? `${a.cat} · ${a.isin}` : 'Sem limite publicado'}</span></td><td class="r num">${a ? `<span class="qty">${fmt.format(a.qtd)}</span>` : '<span class="out">Fora da lista</span>'}</td><td class="act"><button class="icon-btn rm" data-act="rm" data-tk="${t}" aria-label="Remover ${t} da lista" title="Remover">${I.x}</button></td></tr>`; }).join('')}</tbody></table>`;
+  },
+  sugerir(w) {
+    const ul = w.slot.querySelector('.sugg'), q = w.q.trim();
+    if (!q) { ul.hidden = true; return; }
+    const r = busca(q);
+    ul.hidden = false;
+    ul.innerHTML = q.length < 3 ? '<li class="none">É necessário inserir 3 caracteres ou mais.</li>' : !r.length ? '<li class="none">Nenhum registro encontrado.</li>'
+      : r.slice(0, 8).map(a => { const ja = w.ativos.includes(a.tk); return `<li><button data-act="pick" data-tk="${a.tk}" ${ja ? 'disabled' : ''}><span><span class="tk">${a.tk}</span><span class="sec">${ja ? 'Já está na lista' : `${a.cat} · ${a.isin}`}</span></span><span class="qty num">${fmt.format(a.qtd)}</span></button></li>`; }).join('');
+  },
+  onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; SPEC.sugerir(w); } else if (e.target.matches('[data-ta]')) { w.texto = e.target.value; SPEC.previa(w); } },
+  /* lista colada no campo de busca: abre o Colar lista já preenchido */
+  onPaste(w, e) {
+    if (!e.target.matches('[data-q]')) return;
+    const texto = e.clipboardData.getData('text'); if (ler(texto).length < 2) return;
+    e.preventDefault(); SPEC.abrirColar(w, texto);
+  },
+  abrirColar(w, texto = '') { w.q = ''; w.pasting = true; w.texto = texto; render(w, '[data-ta]'); SPEC.previa(w); },
+  fecharColar(w) { w.pasting = false; w.texto = ''; render(w, '[data-act=paste]'); },
+  onKey(w, e) {
+    if (w.pasting) {
+      if (e.key === 'Escape') SPEC.fecharColar(w);
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); SPEC.adicionar(w); }
+      return;
+    }
+    const input = w.slot.querySelector('[data-q]'); if (!input) return;
+    const itens = [...w.slot.querySelectorAll('.sugg button:not(:disabled)')], i = itens.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' && itens.length) { e.preventDefault(); itens[Math.min(i + 1, itens.length - 1)].focus(); }
+    else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? itens[i - 1] : input).focus(); }
+    else if (e.key === 'Enter' && e.target === input && itens.length) { e.preventDefault(); itens[0].click(); }
+    else if (e.key === 'Escape') { w.q = ''; input.value = ''; SPEC.sugerir(w); input.focus(); }
+  },
+  onAct(w, act, b) {
+    if (act === 'pick') { w.ativos.unshift(b.dataset.tk); w.q = ''; if (w.state === 'empty') w.state = 'normal'; render(w, '[data-q]'); }
+    else if (act === 'rm') {
+      const i = SPEC.ordem(w).indexOf(b.dataset.tk);
+      w.ativos = w.ativos.filter(t => t !== b.dataset.tk); render(w);
+      const rms = [...w.slot.querySelectorAll('.rm')].filter(x => x.offsetParent); (rms[Math.min(i, rms.length - 1)] || w.slot.querySelector('[data-q]')).focus();
+      flashMsg(w, `${b.dataset.tk} removido`);
+    }
+    else if (act === 'paste') SPEC.abrirColar(w);
+    else if (act === 'paste-cancel') SPEC.fecharColar(w);
+    else if (act === 'paste-add') SPEC.adicionar(w);
+    else if (act === 'copy') copiar(SPEC.tabela(w).map(l => l.join('\t')).join('\n')).then(ok => flashMsg(w, ok ? 'Lista copiada' : 'Não foi possível copiar'));
+    else if (act === 'export-list') download('meus-ativos-em-garantia.csv', SPEC.tabela(w));
+  },
+  demoState(w, v) { w.q = ''; w.pasting = v === 'paste'; w.texto = w.pasting ? EXEMPLO.join('\n') : ''; w.ativos = v === 'empty' ? [] : [...INICIAIS]; },
+};
+demo();
+</script>
+<script src="../embed.js"></script>
+</body>
+</html>
