@@ -18,8 +18,8 @@ ou stories.
 - **Quem usa:** gestor, operador e backoffice da gestora. O evento muda posição e preço do ativo: ele fica "ex",
   o preço ajusta, entram proventos em dinheiro ou novas ações.
 - **Pergunta que o widget responde em segundos:** "Quais eventos da semana, por tipo?"
-- **O que o widget faz:** mostra a tabela da página em **5 colunas**, agrupada por Data Ex, com busca por ticker ou
-  empresa, período de Data Ex e abas por grupo de tipo de evento. A linha se abre com o restante do Detalhamento.
+- **O que o widget faz:** mostra a tabela da página em **5 colunas**, agrupada por Data Ex, com busca por ticker,
+  ISIN ou empresa, período de Data Ex e abas por grupo de tipo de evento. A linha se abre com o restante do Detalhamento.
 - **O que fica só na página completa (não traga para o widget):**
   - a tabela com as 12 colunas, a personalização de colunas e a paginação;
   - a multisseleção livre de datas e o filtro por segmento;
@@ -38,7 +38,7 @@ ou stories.
    - **Hoje:** Data Ex igual à data de hoje;
    - **Últimos 7 dias / Últimos 30 dias:** Data Ex entre hoje − 6 e hoje / hoje − 29 e hoje (dias corridos,
      hoje incluso);
-   - **Todas as datas:** sem filtro de data.
+   - Não há opção "Todas as datas": Data Ex com mais de 30 dias só na página completa.
    - A página só lista Data Ex até hoje; o widget não mostra datas futuras (§9).
 4. **Grupos de tipo de evento** (abas). Os três primeiros são os grupos do modal Detalhamento da página:
 
@@ -70,8 +70,8 @@ contagem, o widget precisa dos eventos do período inteiro (após a busca), não
 | `dataEx` | date | `11/12/2026` | Agrupamento e filtro de período |
 | `dataCom` | date | `10/12/2026` | Coluna Data Com |
 | `ticker` | string | `PETR4` | |
-| `isin` | string | `BRPETRACNPR6` | Linha aberta |
-| `empresa` | string | `PETROBRAS` | Nome de pregão, embaixo do ticker |
+| `isin` | string | `BRPETRACNPR6` | Embaixo do ticker; também entra na busca |
+| `empresa` | string | `PETROBRAS` | Nome de pregão. Linha aberta; também entra na busca |
 | `razaoSocial` | string | `PETROLEO BRASILEIRO S.A. PETROBRAS` | Linha aberta; também entra na busca |
 | `segmento` | string | `Empresas` | BDRs, Fundos, Empresas, ETFs. Veio vazio no CER (§9) |
 | `tipoEvento` | string | `DIVIDENDO` | Ver §2.4 |
@@ -106,9 +106,9 @@ Se algum campo não existir no backend, **não invente**: reporte.
    - subtítulo 12px: "Data Ex de 08/12 a 11/12" (da mais antiga à mais recente com eventos no período) ou
      "Data Ex 11/12/2026 · hoje" no período Hoje. Carregando e erro: "Organizados por Data Ex".
 2. **Controles** (padding lateral 16px):
-   - campo **"Buscar por ticker ou empresa"** (placeholder "Ex.: PETR4", lupa à direita, que vira ✕ "Limpar busca"
+   - campo **"Buscar por ticker, ISIN ou empresa"** (placeholder "Ex.: PETR4", lupa à direita, que vira ✕ "Limpar busca"
      quando há texto), `flex: 2 1 220px`;
-   - select **"Data Ex"** (Hoje · Últimos 7 dias · Últimos 30 dias · Todas as datas), `flex: 1 1 170px`;
+   - select **"Data Ex"** (Hoje · Últimos 7 dias · Últimos 30 dias), `flex: 1 1 170px`;
    - estilo "filled" da app: fundo `#f6f6f7`, altura 44px, rótulo flutuante de 11px, valor em 14px/700 e sublinhado
      `#67a4e0`, que vira `#00b0e6` com 2px no foco.
 3. **Abas** (abaixo dos campos, borda inferior `#e3e5e7`): Todos · Em dinheiro · Em ativos · Subscrição · Outros,
@@ -116,20 +116,20 @@ Se algum campo não existir no backend, **não invente**: reporte.
    `#00b0e6` e texto navy. Aba com 0 continua clicável (mostra o vazio).
 4. **Tabela** (encosta nas bordas do card; cabeçalho **claro** em vez do thead navy, porque já há campos e abas
    acima e um bloco navy pesaria ao lado de outros widgets):
-   - colunas: **Ticker | Tipo de evento | Data Com ⓘ | Valor/Percentual | Início de pagamento**;
+   - colunas: **Ticker / ISIN | Tipo de evento | Data Com ⓘ | Valor/Percentual | Início de pagamento**;
    - th: fundo `#f6f6f7`, 11px/700 maiúsculas, `#40444d`, fixo no topo ao rolar; as três últimas alinhadas à direita;
    - **linha de grupo:** "**Data Ex 11/12/2026** · sexta (hoje) · 5 eventos" (12px, data em 700 navy, resto 400);
    - td: altura 46px, 14px, borda inferior `#e3e5e7`, hover `#eef3f9`;
-   - Ticker em 700 `#1a2e4a` com a empresa embaixo (12px, truncada com "…" em 16ch); tipo em 12px/700 maiúsculas;
+   - Ticker em 700 `#1a2e4a` com o ISIN embaixo (12px, sempre completo); tipo em 12px/700 maiúsculas;
      datas e valores com `tabular-nums`, sem quebra.
 5. **Linha aberta** (clique na linha): faixa `#eef3f9` logo abaixo, com:
-   - Razão Social (linha inteira), ISIN, Deliberado em, Segmento, Lote padrão (rótulo 11px, valor 13px/700, grade
+   - Razão Social (linha inteira), Empresa, Deliberado em, Segmento, Lote padrão (rótulo 11px, valor 13px/700, grade
      `auto-fill minmax(120px, 1fr)`);
    - à direita, botão outline **"Fato relevante"** (ícone de documento) ou o texto "Sem fato relevante".
 6. **"Mostrar mais N eventos"**: quando a tabela não cabe na altura, ela para numa **linha inteira** e nunca termina
    numa linha de grupo (o cabeçalho de grupo órfão também é escondido). Ao clicar, todas as linhas aparecem e o corpo
    rola.
-7. **Footer** (44px): "VER TODOS →" (abre a página de origem) e, à direita, "N datas Ex com eventos" (no período,
+7. **Footer** (44px): "ACESSAR TODOS →" (abre a página de origem) e, à direita, "N datas Ex com eventos" (no período,
    antes da busca e da aba).
 
 **Card:** fundo branco, borda 1px `#e3e5e7`, raio 8px, sombra `0 1px 2px rgba(0,44,99,.06)`. A fonte é Mulish e
@@ -139,7 +139,7 @@ os tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis 
 
 ### 5.1 Busca
 
-- Filtra a cada tecla, por "contém", em **ticker, empresa e razão social**, sem diferenciar maiúsculas nem acentos.
+- Filtra a cada tecla, por "contém", em **ticker, ISIN, empresa e razão social**, sem diferenciar maiúsculas nem acentos.
 - Esc no campo limpa a busca; o ✕ também.
 - Mudar a busca fecha a linha aberta e volta ao corte "Mostrar mais". O foco e a posição do cursor ficam no campo.
 - As contagens das abas refletem período + busca.
@@ -159,7 +159,7 @@ os tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis 
 
 ### 5.4 Sem menu ⋯
 
-A página não tem atualização manual nem exportação, a configuração é feita pelo painel e "Ver todos" abre a
+A página não tem atualização manual nem exportação, a configuração é feita pelo painel e "Acessar todos" abre a
 página. Por isso o header não tem ações.
 
 ## 6. Estados
@@ -185,7 +185,7 @@ São o **valor inicial**. O usuário muda período, aba e busca dentro do card.
 | `minCols` / `minRows` | number | `6` / `7` |
 | `colSpan` | 6..12 | `7` |
 | `rows` | 7.. | `7` |
-| `periodo` | `"hoje" \| "7" \| "30" \| "todas"` | `"7"` |
+| `periodo` | `"hoje" \| "7" \| "30"` | `"7"` |
 | `grupo` | `"todos" \| "dinheiro" \| "ativos" \| "subscricao" \| "outros"` | `"todos"` |
 
 ## 8. Acessibilidade
@@ -205,7 +205,7 @@ São o **valor inicial**. O usuário muda período, aba e busca dentro do card.
 
 - **Sugestões (não existem na página hoje):**
   - períodos prontos de Data Ex (a página só tem a multisseleção de datas);
-  - campo único de ticker ou empresa (a página tem dois);
+  - campo único de ticker, ISIN ou empresa (a página tem campos separados de ticker e empresa);
   - grupo **Outros** e as contagens por grupo;
   - detalhamento na linha aberta, em vez do modal.
 - **Pontos em aberto:**

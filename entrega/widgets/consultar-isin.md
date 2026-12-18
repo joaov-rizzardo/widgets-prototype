@@ -16,7 +16,7 @@ ou stories.
   consulta retorna somente ISINs com status ativo."
 - **Quem usa:** gestor, operador ou backoffice que recebe um ou vários códigos (numa boleta, num e-mail, numa planilha).
 - **Pergunta que o widget responde em segundos:** "O que é este ativo?", para um código ou para uma lista.
-- **O que o widget faz:** pesquisa por **ISIN, emissor ou código CETIP**, um por vez ou **em lista**, lista
+- **O que o widget faz:** pesquisa por **ISIN, emissor ou código CETIP**, um por vez ou **vários separados por vírgula**, lista
   todos os ISINs quando não há busca e abre a **ficha** de cada ISIN num popup, só com os campos preenchidos.
 - **O que fica só na página completa (não traga para o widget):** o filtro por CNPJ, os filtros por indexador, tipo de
   emissão, categoria, tipo de fundo, vencimento e frequência de juros; a tabela de 33 colunas e a sua personalização.
@@ -75,12 +75,13 @@ Se algum campo não existir no backend, **não invente**: reporte.
 2. **Busca**, numa linha, com campos "filled" de 48px:
    - seletor **"Buscar por"** (100px): ISIN, Emissor, CETIP. É um critério da mesma busca: **não use abas**, que sugerem
      conteúdos diferentes;
-   - campo de texto, cujo rótulo acompanha o tipo: "Código ISIN", "Código ou nome", "Código CETIP".
-3. **Linha de apoio:** resumo da consulta à esquerda; à direita **COLAR LISTA**, que vira **EDITAR LISTA** quando o campo
-   tem 2 ou mais códigos. Os itens 2 e 3 ficam fixos no topo quando o corpo rola.
+   - campo de texto, cujo rótulo acompanha o tipo: "Código ISIN", "Código ou nome", "Código CETIP". O
+     placeholder mostra dois exemplos separados por vírgula: "Ex.: BRPETRACNPR6, BRVALEACNOR0", "Ex.: PETR, VALE" e
+     "Ex.: PETR19, VALE16".
+3. **Linha de apoio:** resumo da consulta. Os itens 2 e 3 ficam fixos no topo quando o corpo rola.
 4. **Lista** (§4.1): todos os ISINs ativos, ou o resultado da busca. Ela rola dentro do corpo do card.
 5. **"VER MAIS 50"**: botão outline centralizado no fim da lista, visível ao rolar até lá (§5.3).
-6. **Footer** (44px): "VER TODOS →", que abre a página de origem; à direita, "50 de 151 ISINs" enquanto houver mais para
+6. **Footer** (44px): "ACESSAR TODOS →", que abre a página de origem; à direita, "50 de 151 ISINs" enquanto houver mais para
    carregar, "6 ISINs" com tudo carregado, e "Somente ISINs ativos" na busca por emissor e nos demais estados.
 
 ### 4.1 Lista de resultados
@@ -123,24 +124,23 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 - Trocar o tipo mantém o texto e refaz a consulta.
 - Teclado: Enter abre o popup do primeiro resultado; ↑ e ↓ percorrem; Esc limpa.
 
-### 5.2 Colar lista
+### 5.2 Vários códigos e colagem de planilha
 
-- Abre no corpo do card, com o seletor "Buscar por" no topo: campo de texto, prévia, CANCELAR e PESQUISAR.
-- **Colar no campo de busca** um texto com 2 ou mais códigos abre esta tela já preenchida. Em EDITAR LISTA, os códigos
-  atuais vêm um por linha.
-- Se o campo estiver vazio e **tudo o que foi colado tiver o formato de um ISIN completo** (12 caracteres), o tipo passa para ISIN.
+- O campo aceita um ou vários códigos, separados por vírgula. Não há botão nem tela de colar lista.
+- **Colar de uma planilha:** linhas, colunas e ponto e vírgula são convertidos em vírgula, e a consulta é feita na hora.
+  Uma coluna com `BRPETRACNPR6` e `BRVALEACNOR0` vira `BRPETRACNPR6, BRVALEACNOR0`.
+  - A lista entra no ponto do cursor e **soma** ao que já está no campo; texto selecionado é substituído. O cursor vai
+    para o fim.
+  - Um código só é colado normalmente.
+- Se o campo estiver vazio e **tudo o que foi colado tiver o formato de um ISIN completo** (12 caracteres), o tipo passa
+  para ISIN.
 - **Leitura do texto:**
-  - separadores: quebra de linha, vírgula, ponto e vírgula e tabulação;
   - em ISIN e CETIP, o espaço também separa. Em Emissor, só quando todos os pedaços têm 4 caracteres: `PETR VALE` são
     dois emissores, `VALE S.A.` é um;
+  - em Emissor, ao colar células, a vírgula dentro do nome não separa: `B3 S.A. - BRASIL, BOLSA, BALCAO` é um emissor;
   - maiúsculas, minúsculas e acentos são equivalentes, a pontuação é ignorada e repetidos contam uma vez;
   - os cabeçalhos "Código", "ISIN", "CETIP", "Emissor" e "Nome do Emissor" são ignorados;
   - é para colar **uma coluna** de planilha. O resto do texto é tratado como código.
-- **Prévia**, atualizada a cada alteração:
-  - vazio: "Também separados por vírgula ou ponto e vírgula.";
-  - com códigos: "4 códigos · 1 repetido ignorado" (ou "2 emissores");
-- O botão mostra a quantidade ("PESQUISAR 4") e fica desabilitado sem códigos.
-- Ctrl/Cmd + Enter pesquisa; Esc cancela e preserva a busca anterior.
 
 ### 5.3 Paginação
 
@@ -167,9 +167,8 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
 | **Busca em lista** | Como em §4.1. Resumo: "6 de 7 códigos com resultado". |
 | **Ficha** (popup) | Como em §4.2. |
 | **Por emissor** | Grupo aberto com os ISINs. Resumo: "79 ISINs encontrados". |
-| **Colar lista** | Como em §5.2. |
 | **Sem busca** (`normal`) | Todos os ISINs ativos. Resumo: "Um ou vários, separados por vírgula". Rodapé: "50 de 151 ISINs". |
-| **Carregando** | Skeleton da lista; seletor, campo e Colar lista desabilitados. `aria-busy="true"` e "Consultando…" para leitores de tela. |
+| **Carregando** | Skeleton da lista; seletor e campo desabilitados. `aria-busy="true"` e "Consultando…" para leitores de tela. |
 | **Vazio** | "Nenhum ISIN ativo para “BRMGLU”." / "A consulta retorna somente ISINs com status ativo. Confira o código ou troque o tipo de busca." / "LIMPAR BUSCA" |
 | **Erro** | "Não foi possível consultar." / "O serviço de consulta não respondeu a tempo. Tente de novo em instantes." / "TENTAR NOVAMENTE", que repete a mesma busca. Só este widget falha. |
 
@@ -192,8 +191,6 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
   dele e devolvido à linha ao fechar. O botão da linha tem `aria-haspopup="dialog"`.
 - O campo tem `aria-describedby` para o resumo (`aria-live="polite"`).
 - O botão da linha é o ISIN, descrito pelo texto de apoio. O cabeçalho de emissor usa `aria-expanded`.
-- O campo de colar tem `<label>` e `aria-describedby` para a prévia (`role="status"`). Ao abrir, recebe o foco; ao
-  cancelar, o foco volta para COLAR LISTA; ao pesquisar, vai para o campo de busca.
 - Foco visível com `outline: 2px solid #00b0e6`. Áreas de clique de pelo menos 32px. Contraste AA.
 - Animações ≤ 300ms com `cubic-bezier(.2,0,.1,1)`, desligadas com `prefers-reduced-motion`.
 
@@ -219,8 +216,9 @@ tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis equ
    - sem código, badge ou botão cortado (só o texto do campo de busca pode terminar em reticências);
    - a lista rola até o fim e mostra "VER MAIS 50".
 2. Force cada estado de §6 (mock do serviço: atraso, lista vazia, 504) e compare com a seção "Estados" da página de devs.
-3. Use seletor, busca, lista, popup, colar e menu só com o teclado.
-4. Escreva testes para: a leitura do texto (§5.2, com `PETR VALE` e `VALE S.A.`), o que aparece em
+3. Use seletor, busca, colagem, lista, popup e menu só com o teclado.
+4. Escreva testes para: a leitura do texto e a colagem de planilha (§5.2, com `PETR VALE`, `VALE S.A.`, nome com vírgula e colagem
+   num campo já preenchido), o que aparece em
    cada caso (§5.1), os sem resultado primeiro, a paginação (50, última página, por emissor), abrir e fechar o popup e cada estado.
 
 **Ao entregar, informe:**

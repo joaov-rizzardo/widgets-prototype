@@ -113,7 +113,7 @@ Se algum campo não existir no backend, **não invente**: reporte.
 5. **"Mostrar mais N ativos"**: quando a lista não cabe na altura, ela para numa **ficha inteira** e mostra o link.
    Ao clicar, todas aparecem (o corpo rola).
 6. **Footer** (44px):
-   - "VER TODOS →" (12px/700, maiúsculas, `#0063de`), que abre a página de origem;
+   - "ACESSAR TODOS →" (12px/700, maiúsculas, `#0063de`), que abre a página de origem;
    - à direita, "47 ativos no movimento".
 
 **Card:** fundo branco, borda 1px `#e3e5e7`, raio 8px, sombra `0 1px 2px rgba(0,44,99,.06)`. A fonte é Mulish e
@@ -150,7 +150,7 @@ os tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis 
 - Os **únicos** itens são:
   - **Novo upload** (abre o upload no corpo do card, com CANCELAR);
   - o grupo **Exportar base completa**: CSV, XLSX, TXT (desabilitados sem dados).
-- Não há Atualizar, Configurar nem Abrir página: a página completa fica no "VER TODOS" do footer, e "TENTAR
+- Não há Atualizar, Configurar nem Abrir página: a página completa fica no "ACESSAR TODOS" do footer, e "TENTAR
   NOVAMENTE" fica no estado de erro.
 - O escopo "consulta atual" da exportação fica na página, porque os filtros moram lá.
 - Esc fecha o menu e devolve o foco ao ⋯.

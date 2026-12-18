@@ -70,7 +70,6 @@ window.CATALOGO = [
     painel: { cols: 6, rows: 6 },
     estados: [
       { id: 'normal',   rotulo: 'Normal' },
-      { id: 'paste',    rotulo: 'Colar lista' },
       { id: 'loading',  rotulo: 'Carregando' },
       { id: 'empty',    rotulo: 'Vazio' },
       { id: 'error',    rotulo: 'Erro' },
@@ -88,7 +87,6 @@ window.CATALOGO = [
       { id: 'lista',    rotulo: 'Busca em lista' },
       { id: 'ficha',    rotulo: 'Ficha (popup)' },
       { id: 'emissor',  rotulo: 'Por emissor' },
-      { id: 'paste',    rotulo: 'Colar lista' },
       { id: 'loading',  rotulo: 'Carregando' },
       { id: 'empty',    rotulo: 'Vazio' },
       { id: 'error',    rotulo: 'Erro' },

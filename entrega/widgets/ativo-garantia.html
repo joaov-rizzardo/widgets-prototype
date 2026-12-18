@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700&display=swap" rel="stylesheet">
 <!--
-@widget-properties   (versão final: widgets/ativo-garantia/proposta-a-carteira.html + colar e copiar lista da proposta B)
+@widget-properties   (versão final: widgets/ativo-garantia/proposta-a-carteira.html, com o seletor do Limite de Posições)
   title:        string                            = "Ativos Aceitos em Garantia"
   minCols:      3   (332px; o software não deixa reduzir abaixo disso)
   minRows:      6   (linhas de 80px; o que não cabe vira "Mostrar mais")
   colSpan:      3..12                            = 6
   rows:         6..                              = 6
   ativos:       string[] (lista do usuário)      = ["PETR4","VALE3","ITUB4",…]
-  estados:      normal · paste · loading · empty · error
+  estados:      normal · loading · empty · error
 -->
 <style>
 :root {
@@ -117,7 +117,6 @@ button, input, select { font: inherit; color: inherit; }
 .sk { background: linear-gradient(90deg, var(--gs-skeleton) 0 40%, #f3f4f6 50%, var(--gs-skeleton) 60% 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
 @keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .slot, .holder { min-width: 0; }
-.wg-count { font-weight: 400; color: var(--gs-text); }
 .wg-body::-webkit-scrollbar { width: 8px; }
 .tbl { width: 100%; border-collapse: collapse; }
 .tbl th { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gs-text-strong); text-align: left; padding: 0 8px 6px; border-bottom: 1px solid var(--gs-border); }
@@ -129,40 +128,47 @@ button, input, select { font: inherit; color: inherit; }
 .tk { display: block; font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; white-space: nowrap; }
 .sec { display: block; font-size: 11px; line-height: 14px; white-space: nowrap; }
 .qty { font-weight: 700; color: var(--gs-ink); }
-.out { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--gs-radius-badge); background: var(--gs-danger); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; }
 .fit-more { margin-top: 6px; min-height: 32px; }
 .btn-text:disabled, .btn-outline:disabled { color: var(--gs-text-muted); border-color: var(--gs-border); cursor: default; background: #fff; }
 .menu small { display: block; padding: 6px 14px 2px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
 .tbl th { letter-spacing: .6px; }
 
-.add { position: sticky; top: 0; z-index: 2; background: #fff; padding-bottom: 4px; }
-.add .field input { padding-right: 34px; }
-.bar { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 0 -4px; }
-.bar .btn-text { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; white-space: nowrap; border-radius: 2px; }
-.bar .btn-text:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-.paste { height: 100%; display: flex; flex-direction: column; gap: 8px; }
-.paste label { font-size: 14px; line-height: 20px; color: var(--gs-text-strong); }
-.paste textarea { flex: 1; min-height: 90px; width: 100%; resize: none; border: 0; border-bottom: 1px solid var(--gs-accent); border-radius: 3px 3px 0 0; background: var(--gs-bg-subtle); padding: 10px; font: inherit; font-size: 14px; font-weight: 700; line-height: 20px; color: var(--gs-text-strong); }
-.paste textarea::placeholder { font-weight: 400; color: var(--gs-text); }
-.paste textarea:focus { outline: none; border-bottom-width: 2px; }
-.paste-info { margin: 0; min-height: 32px; font-size: 12px; line-height: 16px; }
-.paste-info.err { color: var(--gs-danger); }
-.paste-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sugg { z-index: 3; top: 44px; margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--gs-border); border-top: 0; max-height: 220px; overflow: auto; background: #fff; box-shadow: 0 6px 16px rgba(0,44,99,.14); position: absolute; left: 0; right: 0; }
-.sugg button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 10px; border: 0; background: none; text-align: left; cursor: pointer; }
-.sugg button:hover, .sugg button:focus-visible { background: var(--gs-bg-subtle); outline-offset: -2px; }
-.sugg button:disabled { cursor: default; opacity: .55; }
-.sugg .none { padding: 8px 10px; font-size: 13px; }
+/* popover "Selecionar ativos" (abre sobre o card, preso ao botão +) */
+.addpop { position: absolute; top: 52px; right: 44px; z-index: 6; width: min(300px, calc(100% - 52px)); max-height: calc(100% - 60px); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--gs-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,44,99,.18); animation: pop var(--gs-dur-fast) var(--gs-ease); transform-origin: calc(100% - 16px) 0; }
+.addpop::before { content: ""; position: absolute; top: -6px; right: 10px; width: 10px; height: 10px; background: #fff; border-left: 1px solid var(--gs-border); border-top: 1px solid var(--gs-border); transform: rotate(45deg); }
+@keyframes pop { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+.ap-head { display: flex; align-items: center; gap: 8px; padding: 10px 6px 8px 14px; }
+.ap-head h3 { flex: 1; margin: 0; font-size: 14px; line-height: 20px; color: var(--gs-navy); }
+.ap-head .icon-btn { width: 32px; height: 32px; }
+.addpop .field { margin: 0 12px; flex: none; }
+.ap-meta { padding: 6px 14px 4px; font-size: 12px; line-height: 16px; display: flex; justify-content: space-between; gap: 8px; }
+.ap-meta b { color: var(--gs-text-strong); font-weight: 700; }
+[data-aplist] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ap-list { list-style: none; margin: 0; padding: 0 6px 6px; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; scrollbar-color: #c9cdd3 transparent; }
+.ap-opt { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: none; text-align: left; cursor: pointer; }
+.ap-opt:hover, .ap-opt:focus-visible { background: var(--gs-bg-subtle); outline: none; box-shadow: inset 2px 0 0 var(--gs-accent); }
+.ap-opt .ck { width: 18px; height: 18px; border: 1px solid #b9bec6; border-radius: 3px; display: grid; place-items: center; color: #fff; transition: background var(--gs-dur-fast) var(--gs-ease), border-color var(--gs-dur-fast) var(--gs-ease); }
+.ap-opt[aria-pressed=true] .ck { background: var(--gs-primary); border-color: var(--gs-primary); }
+.ap-opt .ck svg { opacity: 0; } .ap-opt[aria-pressed=true] .ck svg { opacity: 1; }
+.ap-opt .t { font-size: 14px; font-weight: 700; color: var(--gs-ink); letter-spacing: .3px; }
+.ap-opt .t mark { background: #cdeefa; color: inherit; border-radius: 2px; }
+.ap-opt .f { font-size: 12px; white-space: nowrap; }
+.ap-none { padding: 12px 14px 14px; font-size: 13px; line-height: 18px; color: var(--gs-text-strong); }
+.ap-none small { display: block; color: var(--gs-text); font-size: 12px; margin-top: 2px; }
+.ap-opt { min-height: 44px; }
+.ap-opt .sec mark { background: #cdeefa; color: inherit; border-radius: 2px; }
+/* seletor de ativos: botão + com a quantidade selecionada flutuando no canto */
+.h-sel { position: relative; margin: 0 -8px 0 -4px; }
+.h-sel b { position: absolute; top: -4px; left: 18px; min-width: 18px; height: 18px; padding: 0 4px; border: 2px solid #fff; border-radius: 9px; background: var(--gs-primary); color: #fff; font-size: 10px; line-height: 14px; text-align: center; }
+.h-sel[aria-expanded=true] { background: rgba(0,44,99,.1); color: var(--gs-navy); }
 .tbl td.act, .tbl th.act { width: 40px; padding: 0; }
 .rm { opacity: .45; }
 tr:hover .rm, .rm:focus-visible { opacity: 1; }
 .wg-title { white-space: normal; }
-.wg-count { white-space: nowrap; }
 @container wg (width < 400px) { .wg-title { font-size: 14px; } }
 .tbl th { line-height: 14px; vertical-align: bottom; }
 .tbl th.r { white-space: normal; }
 .tbl td { padding: 0 6px; }
-.out { letter-spacing: 1px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
@@ -173,7 +179,7 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
 <section class="demo-head">
   <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#ativo-garantia">Entrega</a> › Ativos Aceitos em Garantia</div>
   <h1>Ativos Aceitos em Garantia</h1>
-  <p>O gestor mantém a lista dos ativos que usa (ou pretende usar) como garantia e vê o limite aceito de cada um. Um ativo que deixa de constar na base aparece como <b>Fora da lista</b>. Adicione um ativo pelo ticker ou ISIN, <b>cole uma lista inteira</b> (inclusive colunas de uma planilha) e <b>copie a lista</b> com os limites. É o mesmo layout da largura mínima (3 colunas × 6 linhas) até 12 colunas. Versão final, a partir da proposta A com a lista da proposta B.</p>
+  <p>O gestor mantém a lista dos ativos que usa (ou pretende usar) como garantia e vê o limite aceito de cada um. O botão <b>+</b> mostra quantos estão selecionados e abre o seletor, com busca por ticker ou ISIN. É o mesmo layout da largura mínima (3 colunas × 6 linhas) até 12 colunas. Versão final, a partir da proposta A, com o seletor do Limite de Posições.</p>
 </section>
 <div class="demo-controls" role="group" aria-label="Controles da demonstração">
   <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
@@ -183,7 +189,7 @@ tr:hover .rm, .rm:focus-visible { opacity: 1; }
     <input type="range" id="rows" min="6" max="11" value="6" aria-describedby="rowsOut">
     <output id="rowsOut" class="num"></output></label>
   <div class="ctl"><span class="ctl-lbl">Estado</span>
-    <div class="seg" id="stateSeg"><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="paste" aria-pressed="false">Colar lista</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button></div></div>
+    <div class="seg" id="stateSeg"><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="loading" aria-pressed="false">Carregando</button><button type="button" data-v="empty" aria-pressed="false">Vazio</button><button type="button" data-v="error" aria-pressed="false">Erro</button></div></div>
   <p class="demo-note">Dados fictícios: a base é uma amostra, e os totais por categoria seguem a página.</p>
 </div>
 <div class="stage-wrap"><div class="grid12"><div class="slot" id="main"></div></div></div>
@@ -200,6 +206,7 @@ const ATUALIZACAO = '08/12/2026 às 19:00';
 const AVISO = 'Os limites são reavaliados periodicamente de forma a refletir as condições de mercado vigentes.';
 const PAGE_URL = 'https://areadogestor-cer.b3.com.br/home/ativo-garantia';
 const fmt = new Intl.NumberFormat('pt-BR');
+const cmp = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
 const BASE = [];
 (function () {
   const h = s => { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; };
@@ -230,8 +237,8 @@ const I = {
   x: svg('<path d="m6 6 12 12M18 6 6 18"/>', 16, 1.6),
   refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>'),
   download: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
-  copy: svg('<rect x="9" y="9" width="11" height="11" rx="1.500"/><path d="M5 15H4V4h11v1"/>'),
-  paste: svg('<path d="M9 5H6v15h12V5h-3"/><path d="M9 3.500h6v3H9zM12 10v6m-3-3h6"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 18, 1.6),
+  check: svg('<path d="m5 12 5 5 9-10"/>', 16, 1.8),
   empty: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>', 40, 1.2),
   error: svg('<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.5"/>', 40, 1.2),
 };
@@ -251,21 +258,18 @@ function createWidget(slot, props = {}) {
   instances.push(w);
   slot.addEventListener('click', e => onClick(w, e));
   slot.addEventListener('input', e => SPEC.onInput && SPEC.onInput(w, e));
-  slot.addEventListener('submit', e => e.preventDefault());
-  slot.addEventListener('paste', e => SPEC.onPaste(w, e));
   slot.addEventListener('keydown', e => {
     if (e.key === 'Escape' && closeMenu(w)) { w.slot.querySelector('[data-act=menu]').focus(); return; }
     SPEC.onKey && SPEC.onKey(w, e);
   });
-  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) closeMenu(w); });
+  document.addEventListener('click', e => { if (e.target.isConnected && !slot.contains(e.target)) { closeMenu(w); if (w.sel) SPEC.fechar(w); } });
   new ResizeObserver(() => fit(w)).observe(slot);
   render(w);
   return w;
 }
 function render(w, focus) {
   const busy = w.state === 'loading', off = busy || w.state === 'error';
-  const count = SPEC.count(w);
-  const sk = `<div aria-hidden="true" style="display:grid;gap:20px;padding-top:6px"><div class="sk" style="height:36px"></div>${'<div style="display:grid;grid-template-columns:90px 1fr 80px;gap:16px"><div class="sk" style="height:14px"></div><div></div><div class="sk" style="height:14px"></div></div>'.repeat(6)}</div><span class="sr" role="status">Carregando ativos…</span>`;
+  const sk = `<div aria-hidden="true" style="display:grid;gap:20px;padding-top:6px">${'<div style="display:grid;grid-template-columns:90px 1fr 80px;gap:16px"><div class="sk" style="height:14px"></div><div></div><div class="sk" style="height:14px"></div></div>'.repeat(6)}</div><span class="sr" role="status">Carregando ativos…</span>`;
   let body;
   if (busy) body = sk;
   else if (w.state === 'error') body = `<div class="state-box">${I.error}<p>Não foi possível carregar os ativos aceitos.</p><small>Verifique a conexão e tente de novo.</small><button class="btn-outline" data-act="retry">${I.refresh} Tentar novamente</button></div>`;
@@ -275,8 +279,9 @@ function render(w, focus) {
   <section class="wg" aria-labelledby="${w.id}-t" aria-busy="${busy}">
     <header class="wg-head">
       <span class="wg-icon">${I.shield}</span>
-      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}${count == null || off ? '' : ` <span class="wg-count num">(${fmt.format(count)})</span>`}</h2>
-        <div class="wg-sub" title="${AVISO}">Atualizado em ${ATUALIZACAO}</div></div>
+      <div class="wg-titles"><h2 class="wg-title" id="${w.id}-t">${esc(w.title)}</h2>
+        <div class="wg-sub" title="${AVISO}">Atualizado ${ATUALIZACAO}</div></div>
+      ${SPEC.botao(w, off)}
       <button class="icon-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações de ${esc(w.title)}">${I.more}</button>
     </header>
     <div class="menu" role="menu">
@@ -286,9 +291,10 @@ function render(w, focus) {
       <button role="menuitem" data-act="export" data-f="xlsx" ${off ? 'disabled' : ''}>${I.download} XLSX</button>
       <button role="menuitem" data-act="export" data-f="txt" ${off ? 'disabled' : ''}>${I.download} TXT</button>
     </div>
+    ${w.sel && !off ? SPEC.popover(w) : ''}
     <div class="wg-body">${body}</div>
     <footer class="wg-foot">
-      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Acessar todos ${I.arrow}</a>
       <span class="foot-meta num" role="status">${off ? '' : w.msg || TOTAL_TXT}</span>
     </footer>
   </section>`;
@@ -318,17 +324,9 @@ function flashMsg(w, t) {
   clearTimeout(w.timer); w.msg = t; put(t);
   w.timer = setTimeout(() => { w.msg = ''; if (w.state !== 'loading' && w.state !== 'error') put(TOTAL_TXT); }, 3000);
 }
-/* sem a API (http ou iframe sem permissão), copia por um campo temporário */
-async function copiar(texto) {
-  try { await navigator.clipboard.writeText(texto); return true; } catch {
-    const foco = document.activeElement, ta = document.createElement('textarea');
-    ta.value = texto; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(ta); ta.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch {}
-    ta.remove(); foco?.focus(); return ok;
-  }
-}
 function load(w) { w.state = 'loading'; render(w); setTimeout(() => { w.state = 'normal'; render(w); }, 900); }
 function onClick(w, e) {
+  if (w.sel && !e.target.closest('.addpop, [data-act=sel]')) SPEC.fechar(w);
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) { if (!e.target.closest('.menu')) closeMenu(w); return; }
   const act = b.dataset.act;
   if (act === 'menu') { const m = w.slot.querySelector('.menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('button:not(:disabled)')?.focus(); return; }
@@ -364,105 +362,80 @@ function demo() {
   seg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    instances.forEach(w => { w.showAll = false; w.state = b.dataset.v === 'paste' ? 'normal' : b.dataset.v; SPEC.demoState(w, b.dataset.v); render(w); SPEC.previa(w); });
+    instances.forEach(w => { w.showAll = false; w.state = b.dataset.v; SPEC.demoState(w, b.dataset.v); render(w); });
   });
 }
 
-const INICIAIS = ['PETR4', 'VALE3', 'ITUB4', 'AAPL34', 'BOVA11', 'PETR17', 'OIBR3', 'BBAS3', 'WEGE3', 'IVVB11'];
-const EXEMPLO = ['PETR4', 'VALE3', 'ABEV3', 'SUZB3', 'BRVALEDBS028', 'PETR4 BZ', 'AMER3', 'TAEE11', 'XPML11'];
-/* lê um por linha, vírgula, ponto e vírgula ou colunas de planilha. Código fora da base só entra se tiver formato de
-   ticker (termina em número) ou de ISIN; cabeçalhos, nomes e quantidades são ignorados. ISIN conhecido vira ticker. */
-const FORMATO = /^(?:(?=.*[A-Z])[A-Z0-9]{3,9}\d|[A-Z]{4}\d{1,2} BZ|[A-Z]{2}[A-Z0-9]{9}\d)$/;
-function ler(texto) {
-  const saida = new Set();
-  for (const trecho of texto.toUpperCase().split(/[\n\r,;\t]+/))
-    for (const p of trecho.match(/[A-Z0-9]+ BZ\b|[A-Z0-9]+/g) || []) {
-      const a = POR_TK[p] || POR_ISIN[p];
-      if (a) saida.add(a.tk); else if (FORMATO.test(p)) saida.add(p);
-    }
-  return [...saida];
-}
+const INICIAIS = ['PETR4', 'VALE3', 'ITUB4', 'AAPL34', 'BOVA11', 'PETR17', 'BBAS3', 'WEGE3', 'IVVB11'];
 const SPEC = {
   title: 'Ativos Aceitos em Garantia',
-  init(w, p) { w.ativos = [...(p.ativos || INICIAIS)]; w.q = ''; w.pasting = false; w.texto = ''; },
-  count: w => w.ativos.length,
+  init(w, p) { w.ativos = (p.ativos || INICIAIS).filter(t => POR_TK[t]); w.q = ''; w.sel = false; w.fixos = []; },
   menu: (w, off) => `<button role="menuitem" data-act="export-list" ${off || !w.ativos.length ? 'disabled' : ''}>${I.download} Exportar minha lista (CSV)</button>`,
-  tabela: w => [['Código (Ticker)', 'Categoria', 'ISIN', 'Limite (Quantidade)'], ...SPEC.ordem(w).map(t => { const a = POR_TK[t]; return a ? [t, a.cat, a.isin, a.qtd] : [t, '-', '-', 'Fora da lista']; })],
-  /* os que estão fora da lista vêm primeiro */
-  ordem: w => [...w.ativos].sort((x, y) => !!POR_TK[x] - !!POR_TK[y]),
-  novos: w => ler(w.texto).filter(t => !w.ativos.includes(t)),
-  colar(w) {
-    return `<form class="paste"><label for="${w.id}-ta">Cole os tickers ou ISINs para adicionar à sua lista.</label>
-      <textarea id="${w.id}-ta" data-ta spellcheck="false" aria-describedby="${w.id}-pi" placeholder="PETR4&#10;VALE3&#10;BRVALEDBS028">${esc(w.texto)}</textarea>
-      <p class="paste-info num" id="${w.id}-pi" role="status"></p>
-      <div class="paste-foot"><button type="button" class="btn-text" data-act="paste-cancel">Cancelar</button><button type="button" class="btn-outline num" data-act="paste-add">Adicionar</button></div></form>`;
-  },
-  previa(w) {
-    const info = w.slot.querySelector('.paste-info'); if (!info) return;
-    const lidos = ler(w.texto).length, n = SPEC.novos(w).length, ja = lidos - n, erro = !!w.texto.trim() && !lidos;
-    info.classList.toggle('err', erro);
-    info.textContent = !w.texto.trim() ? 'Um por linha, separados por vírgula ou em colunas de planilha.' : erro ? 'Nenhum ticker ou ISIN reconhecido no texto.'
-      : [n && plural(n, 'ativo novo', 'ativos novos'), ja && `${fmt.format(ja)} já ${ja === 1 ? 'está' : 'estão'} na lista`].filter(Boolean).join(' · ');
-    const b = w.slot.querySelector('[data-act=paste-add]'); b.disabled = !n; b.textContent = n ? `Adicionar ${fmt.format(n)}` : 'Adicionar';
-  },
-  adicionar(w) {
-    const novos = SPEC.novos(w); if (!novos.length) return;
-    w.ativos.unshift(...novos); w.pasting = false; w.texto = ''; if (w.state === 'empty') w.state = 'normal';
-    render(w, '[data-act=paste]'); w.slot.querySelector('.wg-body').scrollTop = 0;
-    flashMsg(w, plural(novos.length, 'ativo adicionado', 'ativos adicionados'));
-  },
+  tabela: w => [['Código (Ticker)', 'Categoria', 'ISIN', 'Limite (Quantidade)'], ...w.ativos.map(t => { const a = POR_TK[t]; return [t, a.cat, a.isin, a.qtd]; })],
   body(w) {
-    if (w.pasting) return SPEC.colar(w);
-    const add = `<div class="add"><div class="field"><span class="lbl">Adicionar ativo (ticker ou ISIN)</span><input data-q value="${esc(w.q)}" placeholder="Ex.: ABEV3" autocomplete="off" spellcheck="false" aria-controls="${w.id}-s">${I.search}</div><ul class="sugg" id="${w.id}-s" hidden></ul>
-      <div class="bar"><button type="button" class="btn-text" data-act="paste">${I.paste} Colar lista</button><button type="button" class="btn-text" data-act="copy" ${w.ativos.length ? '' : 'disabled'}>${I.copy} Copiar lista</button></div></div>`;
-    if (!w.ativos.length) return add + `<div class="state-box" style="height:auto">${I.empty}<p>Nenhum ativo na sua lista.</p><small>Busque pelo ticker ou ISIN, ou cole uma lista, para acompanhar o limite aceito.</small></div>`;
-    return add + `<table class="tbl"><caption class="sr">Limite aceito em garantia dos meus ativos</caption><thead><tr><th scope="col">Ativo</th><th scope="col" class="r">Limite (Quantidade)</th><th scope="col" class="act"><span class="sr">Remover</span></th></tr></thead><tbody data-fit>${SPEC.ordem(w).map(t => { const a = POR_TK[t]; return `<tr><td><span class="tk">${t}</span><span class="sec">${a ? `${a.cat} · ${a.isin}` : 'Sem limite publicado'}</span></td><td class="r num">${a ? `<span class="qty">${fmt.format(a.qtd)}</span>` : '<span class="out">Fora da lista</span>'}</td><td class="act"><button class="icon-btn rm" data-act="rm" data-tk="${t}" aria-label="Remover ${t} da lista" title="Remover">${I.x}</button></td></tr>`; }).join('')}</tbody></table>`;
+    if (!w.ativos.length) return `<div class="state-box">${I.empty}<p>Nenhum ativo selecionado.</p><small>Selecione os ativos que você usa como garantia para acompanhar o limite aceito.</small><button class="btn-outline" data-act="sel">Selecionar ativos</button></div>`;
+    return `<table class="tbl"><caption class="sr">Limite aceito em garantia dos ativos selecionados</caption><thead><tr><th scope="col">Ativo</th><th scope="col" class="r">Limite (Quantidade)</th><th scope="col" class="act"><span class="sr">Remover</span></th></tr></thead><tbody data-fit>${w.ativos.map(t => { const a = POR_TK[t]; return `<tr><td><span class="tk">${t}</span><span class="sec">${a.cat} · ${a.isin}</span></td><td class="r num"><span class="qty">${fmt.format(a.qtd)}</span></td><td class="act"><button class="icon-btn rm" data-act="rm" data-tk="${t}" aria-label="Remover ${t} da seleção" title="Remover">${I.x}</button></td></tr>`; }).join('')}</tbody></table>`;
   },
-  sugerir(w) {
-    const ul = w.slot.querySelector('.sugg'), q = w.q.trim();
-    if (!q) { ul.hidden = true; return; }
-    const r = busca(q);
-    ul.hidden = false;
-    ul.innerHTML = q.length < 3 ? '<li class="none">É necessário inserir 3 caracteres ou mais.</li>' : !r.length ? '<li class="none">Nenhum registro encontrado.</li>'
-      : r.slice(0, 8).map(a => { const ja = w.ativos.includes(a.tk); return `<li><button data-act="pick" data-tk="${a.tk}" ${ja ? 'disabled' : ''}><span><span class="tk">${a.tk}</span><span class="sec">${ja ? 'Já está na lista' : `${a.cat} · ${a.isin}`}</span></span><span class="qty num">${fmt.format(a.qtd)}</span></button></li>`; }).join('');
+  botao(w, off) {
+    const n = w.ativos.length;
+    return `<button class="icon-btn h-sel" data-act="sel" aria-haspopup="dialog" aria-expanded="${w.sel}" aria-controls="${w.id}-ap" aria-label="Selecionar ativos, ${plural(n, 'selecionado', 'selecionados')}" title="Selecionar ativos" ${off ? 'disabled' : ''}>${I.plus}${off || !n ? '' : `<b class="num">${fmt.format(n)}</b>`}</button>`;
   },
-  onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; SPEC.sugerir(w); } else if (e.target.matches('[data-ta]')) { w.texto = e.target.value; SPEC.previa(w); } },
-  /* lista colada no campo de busca: abre o Colar lista já preenchido */
-  onPaste(w, e) {
-    if (!e.target.matches('[data-q]')) return;
-    const texto = e.clipboardData.getData('text'); if (ler(texto).length < 2) return;
-    e.preventDefault(); SPEC.abrirColar(w, texto);
+  popover: w => `<div class="addpop" id="${w.id}-ap" role="dialog" aria-labelledby="${w.id}-apt">
+    <div class="ap-head"><h3 id="${w.id}-apt">Selecionar ativos</h3><button class="icon-btn" data-act="sel-close" aria-label="Fechar">${I.x}</button></div>
+    <div class="field"><span class="lbl">Ativo (ticker ou ISIN)</span><input data-q value="${esc(w.q)}" placeholder="Ex.: ABEV3" aria-label="Buscar ativo por ticker ou ISIN" aria-describedby="${w.id}-apm" autocomplete="off" spellcheck="false">${I.search}</div>
+    <div data-aplist>${SPEC.opcoes(w)}</div>
+  </div>`,
+  /* os selecionados ao abrir ficam no topo (a ordem não muda enquanto o popover está aberto); depois, ordem alfabética */
+  opcoes(w) {
+    const q = w.q.trim().toUpperCase(), fixos = w.fixos;
+    const todos = BASE.map(a => a.tk);
+    const hits = todos.filter(t => t.includes(q) || POR_TK[t].isin.includes(q))
+      .sort((a, b) => (q ? b.startsWith(q) - a.startsWith(q) : 0) || fixos.includes(b) - fixos.includes(a) || a.localeCompare(b, 'pt-BR'));
+    const hl = t => q ? t.replace(q, `<mark>${q}</mark>`) : t;
+    const meta = `<div class="ap-meta num" id="${w.id}-apm"><span>${TOTAL_TXT}</span><span><b>${fmt.format(w.ativos.length)}</b> ${w.ativos.length === 1 ? 'selecionado' : 'selecionados'}</span></div>`;
+    if (!hits.length) return meta + `<div class="ap-none" role="status">Nenhum registro encontrado.<small>Confira o ticker ou o ISIN.</small></div>`;
+    return meta + `<ul class="ap-list" aria-label="Ativos aceitos em garantia">${hits.map(t => {
+      const a = POR_TK[t], on = w.ativos.includes(t);
+      return `<li><button type="button" class="ap-opt" data-act="pick" data-tk="${t}" aria-pressed="${on}"><span class="ck">${I.check}</span><span><span class="t">${hl(t)}</span><span class="sec">${a.cat} · ${hl(a.isin)}</span></span><span class="f num" title="Limite ${fmt.format(a.qtd)}">${cmp.format(a.qtd)}</span></button></li>`;
+    }).join('')}</ul>`;
   },
-  abrirColar(w, texto = '') { w.q = ''; w.pasting = true; w.texto = texto; render(w, '[data-ta]'); SPEC.previa(w); },
-  fecharColar(w) { w.pasting = false; w.texto = ''; render(w, '[data-act=paste]'); },
+  abrir(w) { w.sel = true; w.q = ''; w.fixos = [...w.ativos]; render(w, '[data-q]'); },
+  /* fecha sem redesenhar o card, para não perder o clique que fechou o popover */
+  fechar(w, foco) {
+    w.sel = false; w.q = ''; w.slot.querySelector('.addpop')?.remove();
+    const b = w.slot.querySelector('.h-sel'); b.setAttribute('aria-expanded', 'false'); if (foco) b.focus();
+  },
+  alternar(w, tk, doCampo) {
+    const on = w.ativos.includes(tk), topo = w.slot.querySelector('.ap-list')?.scrollTop || 0;
+    if (on) w.ativos = w.ativos.filter(t => t !== tk); else w.ativos.unshift(tk);
+    if (doCampo) w.q = '';
+    render(w);
+    const l = w.slot.querySelector('.ap-list'); if (l && !doCampo) l.scrollTop = topo;
+    w.slot.querySelector(doCampo ? '[data-q]' : `.ap-opt[data-tk="${tk}"]`)?.focus({ preventScroll: !doCampo });
+  },
+  onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; w.slot.querySelector('[data-aplist]').innerHTML = SPEC.opcoes(w); } },
   onKey(w, e) {
-    if (w.pasting) {
-      if (e.key === 'Escape') SPEC.fecharColar(w);
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); SPEC.adicionar(w); }
-      return;
-    }
-    const input = w.slot.querySelector('[data-q]'); if (!input) return;
-    const itens = [...w.slot.querySelectorAll('.sugg button:not(:disabled)')], i = itens.indexOf(document.activeElement);
+    if (!w.sel) return;
+    if (e.key === 'Escape') { SPEC.fechar(w, true); return; }
+    const input = w.slot.querySelector('[data-q]'), itens = [...w.slot.querySelectorAll('.ap-opt')], i = itens.indexOf(e.target);
+    if (e.target !== input && i < 0) return;
     if (e.key === 'ArrowDown' && itens.length) { e.preventDefault(); itens[Math.min(i + 1, itens.length - 1)].focus(); }
     else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? itens[i - 1] : input).focus(); }
-    else if (e.key === 'Enter' && e.target === input && itens.length) { e.preventDefault(); itens[0].click(); }
-    else if (e.key === 'Escape') { w.q = ''; input.value = ''; SPEC.sugerir(w); input.focus(); }
+    else if (e.key === 'Enter' && e.target === input) { e.preventDefault(); const p = itens.find(x => x.getAttribute('aria-pressed') === 'false'); if (p) SPEC.alternar(w, p.dataset.tk, true); }
   },
   onAct(w, act, b) {
-    if (act === 'pick') { w.ativos.unshift(b.dataset.tk); w.q = ''; if (w.state === 'empty') w.state = 'normal'; render(w, '[data-q]'); }
+    if (act === 'sel') { if (w.sel) SPEC.fechar(w, true); else SPEC.abrir(w); }
+    else if (act === 'sel-close') SPEC.fechar(w, true);
+    else if (act === 'pick') SPEC.alternar(w, b.dataset.tk);
     else if (act === 'rm') {
-      const i = SPEC.ordem(w).indexOf(b.dataset.tk);
+      const i = w.ativos.indexOf(b.dataset.tk);
       w.ativos = w.ativos.filter(t => t !== b.dataset.tk); render(w);
-      const rms = [...w.slot.querySelectorAll('.rm')].filter(x => x.offsetParent); (rms[Math.min(i, rms.length - 1)] || w.slot.querySelector('[data-q]')).focus();
+      const rms = [...w.slot.querySelectorAll('.rm')].filter(x => x.offsetParent); (rms[Math.min(i, rms.length - 1)] || w.slot.querySelector('.h-sel')).focus();
       flashMsg(w, `${b.dataset.tk} removido`);
     }
-    else if (act === 'paste') SPEC.abrirColar(w);
-    else if (act === 'paste-cancel') SPEC.fecharColar(w);
-    else if (act === 'paste-add') SPEC.adicionar(w);
-    else if (act === 'copy') copiar(SPEC.tabela(w).map(l => l.join('\t')).join('\n')).then(ok => flashMsg(w, ok ? 'Lista copiada' : 'Não foi possível copiar'));
     else if (act === 'export-list') download('meus-ativos-em-garantia.csv', SPEC.tabela(w));
   },
-  demoState(w, v) { w.q = ''; w.pasting = v === 'paste'; w.texto = w.pasting ? EXEMPLO.join('\n') : ''; w.ativos = v === 'empty' ? [] : [...INICIAIS]; },
+  demoState(w, v) { w.q = ''; w.sel = false; w.ativos = v === 'empty' ? [] : [...INICIAIS]; if (v === 'empty') w.state = 'normal'; },
 };
 demo();
 </script>

@@ -14,7 +14,7 @@
   minRows:      7   (544px; linhas de 80px; o que não cabe vira "Mostrar mais")
   colSpan:      6..12                                         = 7
   rows:         7..                                           = 7
-  periodo:      "hoje"|"7"|"30"|"todas" (Data Ex)              = "7"
+  periodo:      "hoje"|"7"|"30" (Data Ex)                      = "7"
   grupo:        "todos"|"dinheiro"|"ativos"|"subscricao"|"outros" = "todos"
   estados:      normal · loading · empty · error · detail (linha aberta)
 -->
@@ -161,7 +161,6 @@ button, input, select { font: inherit; color: inherit; }
 .ln.open td { background: #eef3f9; border-bottom-color: transparent; }
 .row-btn { border: 0; background: none; padding: 0; cursor: pointer; display: block; text-align: left; }
 .row-btn .tk { display: block; line-height: 20px; }
-.ln .sec { max-width: 16ch; }
 .ln .ev-type { white-space: normal; }
 .na { font-size: 12px; color: var(--gs-text); white-space: nowrap; }
 .det-row td { background: #eef3f9; height: auto; padding: 0 16px 14px; }
@@ -186,7 +185,7 @@ button, input, select { font: inherit; color: inherit; }
 <section class="demo-head">
   <div class="crumb"><a href="../../index.html">Protótipos</a> › <a href="../devs.html#eventos-corporativos">Entrega</a> › Eventos Corporativos</div>
   <h1>Eventos Corporativos · Tabela por Data Ex</h1>
-  <p>A tabela da página em versão compacta: as mesmas linhas agrupadas por Data Ex, com as cinco colunas que respondem "o quê, até quando comprar, quanto e quando paga". Busca por ticker ou empresa, período de Data Ex e abas por tipo de evento. A linha se abre com o restante do Detalhamento. É o mesmo layout da largura mínima (6 colunas × 7 linhas) até 12 colunas: ao crescer, o widget só estica. Versão final, a partir da proposta C.</p>
+  <p>A tabela da página em versão compacta: as mesmas linhas agrupadas por Data Ex, com as cinco colunas que respondem "o quê, até quando comprar, quanto e quando paga". Busca por ticker, ISIN ou empresa, período de Data Ex e abas por tipo de evento. A linha se abre com o restante do Detalhamento. É o mesmo layout da largura mínima (6 colunas × 7 linhas) até 12 colunas: ao crescer, o widget só estica. Versão final, a partir da proposta C.</p>
 </section>
 <div class="demo-controls" role="group" aria-label="Controles da demonstração">
   <label class="ctl"><span class="ctl-lbl">Largura no grid</span>
@@ -299,8 +298,6 @@ const BRUTO = [
   ['12/11/2026', 'HGLG11', 'RENDIMENTO', 'R$', 1.1, '14/11/2026', '03/11/2026', 0],
   ['12/11/2026', 'MXRF11', 'RENDIMENTO', 'R$', 0.1, '14/11/2026', '03/11/2026', 0],
   ['11/11/2026', 'KNRI11', 'RENDIMENTO', 'R$', 1, '14/11/2026', '03/11/2026', 0],
-  ['14/10/2026', 'BBAS3', 'JRS CAP PROPRIO', 'R$', 0.1987, '30/10/2026', '29/09/2026', 0],
-  ['07/10/2026', 'TAEE11', 'DIVIDENDO', 'R$', 0.4486, '20/10/2026', '23/09/2026', 0],
 ];
 const EVENTOS = BRUTO.map(([com, tk, tipo, un, v, pag, del, fato], i) => {
   const [isin, emp, razao, seg, lote] = CIA[tk];
@@ -378,7 +375,7 @@ function render(w, focus) {
     </header>
     <div class="wg-body">${body}</div>
     <footer class="wg-foot">
-      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Ver todos ${I.arrow}</a>
+      <a class="link-cta" href="${PAGE_URL}" target="_blank" rel="noopener">Acessar todos ${I.arrow}</a>
       <span class="foot-meta num" role="status">${w.msg || (off ? '' : SPEC.foot(w))}</span>
     </footer>
   </section>`;
@@ -439,14 +436,14 @@ function demo() {
   });
 }
 /* ───────────── Widget · Tabela por Data Ex ───────────── */
-const PERIODOS = [['hoje', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['todas', 'Todas as datas']];
+const PERIODOS = [['hoje', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias']];
 const SPEC = {
   title: 'Eventos Corporativos',
   icon: I.list,
   unit: ['evento', 'eventos'],
   init(w, p) { w.periodo = p.periodo || '7'; w.grupo = p.grupo || 'todos'; w.q = ''; w.open = null; },
-  noPeriodo: w => EVENTOS.filter(e => w.periodo === 'todas' || (w.periodo === 'hoje' ? e.ex === HOJE : diasAtras(e.ex) < +w.periodo)),
-  base(w) { const q = norm(w.q.trim()); return SPEC.noPeriodo(w).filter(e => !q || e.tk.includes(q) || norm(e.emp).includes(q) || norm(e.razao).includes(q)); },
+  noPeriodo: w => EVENTOS.filter(e => w.periodo === 'hoje' ? e.ex === HOJE : diasAtras(e.ex) < +w.periodo),
+  base(w) { const q = norm(w.q.trim()); return SPEC.noPeriodo(w).filter(e => !q || e.tk.includes(q) || e.isin.includes(q) || norm(e.emp).includes(q) || norm(e.razao).includes(q)); },
   visiveis: w => SPEC.base(w).filter(e => w.grupo === 'todos' || e.grupo === w.grupo),
   count: w => SPEC.visiveis(w).length,
   sub: w => w.periodo === 'hoje' ? `Data Ex ${HOJE} · hoje` : `Data Ex de ${curta(SPEC.datas(w).at(-1) || HOJE)} a ${curta(SPEC.datas(w)[0] || HOJE)}`,
@@ -457,7 +454,7 @@ const SPEC = {
     const base = SPEC.base(w), vis = SPEC.visiveis(w);
     const tabs = [['todos', 'Todos'], ...GRUPOS].map(([g, l]) => { const n = g === 'todos' ? base.length : base.filter(e => e.grupo === g).length; return `<button type="button" role="tab" data-act="grupo" data-g="${g}" aria-selected="${w.grupo === g}">${l} <span class="n">(${n})</span></button>`; }).join('');
     const ctrls = `<div class="ctrls">
-      <div class="field f-q"><span class="lbl">Buscar por ticker ou empresa</span><input data-q value="${esc(w.q)}" placeholder="Ex.: PETR4" autocomplete="off" spellcheck="false" aria-label="Buscar por ticker ou empresa">${w.q ? `<button type="button" class="icon-btn clr" data-act="clear-q" aria-label="Limpar busca">${I.x}</button>` : I.search}</div>
+      <div class="field f-q"><span class="lbl">Buscar por ticker, ISIN ou empresa</span><input data-q value="${esc(w.q)}" placeholder="Ex.: PETR4" autocomplete="off" spellcheck="false" aria-label="Buscar por ticker, ISIN ou empresa">${w.q ? `<button type="button" class="icon-btn clr" data-act="clear-q" aria-label="Limpar busca">${I.x}</button>` : I.search}</div>
       <div class="field f-p"><span class="lbl">Data Ex</span><select data-periodo aria-label="Data Ex">${PERIODOS.map(([v, l]) => `<option value="${v}" ${w.periodo === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${I.chev}</div>
     </div>
     <div class="tabs" role="tablist" aria-label="Tipo de evento">${tabs}</div>`;
@@ -468,7 +465,7 @@ const SPEC = {
       if (e.ex !== dia) { dia = e.ex; const n = vis.filter(x => x.ex === dia).length; rows.push(`<tr class="grp" data-group><th scope="rowgroup" colspan="5">Data Ex ${dia} <span>· ${diaSemana(dia)}${dia === HOJE ? ' (hoje)' : ''} · ${plural(n, 'evento', 'eventos')}</span></th></tr>`); }
       const aberto = w.open === e.id;
       rows.push(`<tr class="ln${aberto ? ' open' : ''}" data-act="row" data-id="${e.id}">
-        <td><button type="button" class="row-btn" data-act="row" data-id="${e.id}" aria-expanded="${aberto}" aria-controls="${w.id}-${e.id}"><span class="tk">${e.tk}</span></button><span class="sec">${esc(e.emp)}</span></td>
+        <td><button type="button" class="row-btn" data-act="row" data-id="${e.id}" aria-expanded="${aberto}" aria-controls="${w.id}-${e.id}"><span class="tk">${e.tk}</span></button><span class="sec num">${e.isin}</span></td>
         <td><span class="ev-type">${e.tipo}</span></td>
         <td class="r num">${e.com}</td>
         <td class="r"><span class="val">${valor(e)}</span></td>
@@ -476,7 +473,7 @@ const SPEC = {
       if (aberto) rows.push(`<tr class="det-row" id="${w.id}-${e.id}"><td colspan="5"><div class="det">
         <dl class="kv">
           <div class="wide"><dt>Razão Social</dt><dd>${esc(e.razao)}</dd></div>
-          <div><dt>ISIN</dt><dd class="num">${e.isin}</dd></div>
+          <div><dt>Empresa</dt><dd>${esc(e.emp)}</dd></div>
           <div><dt>Deliberado em</dt><dd class="num">${e.del}</dd></div>
           <div><dt>Segmento</dt><dd>${e.seg}</dd></div>
           <div><dt>Lote padrão</dt><dd class="num">${fmt.format(e.lote)}</dd></div>
@@ -485,7 +482,7 @@ const SPEC = {
       </div></td></tr>`);
     });
     return ctrls + `<table class="tbl"><caption class="sr">Eventos corporativos por Data Ex. Clique numa linha para ver os detalhes.</caption>
-      <thead><tr><th scope="col">Ticker</th><th scope="col">Tipo de evento</th><th scope="col" class="r">Data Com <span class="ajuda" title="${esc(DATA_COM_AJUDA)}" role="img" aria-label="${esc(DATA_COM_AJUDA)}">${I.info}</span></th><th scope="col" class="r">Valor/Percentual</th><th scope="col" class="r">Início de pagamento</th></tr></thead>
+      <thead><tr><th scope="col">Ticker / ISIN</th><th scope="col">Tipo de evento</th><th scope="col" class="r">Data Com <span class="ajuda" title="${esc(DATA_COM_AJUDA)}" role="img" aria-label="${esc(DATA_COM_AJUDA)}">${I.info}</span></th><th scope="col" class="r">Valor/Percentual</th><th scope="col" class="r">Início de pagamento</th></tr></thead>
       <tbody data-fit>${rows.join('')}</tbody></table>`;
   },
   onInput(w, e) { if (e.target.matches('[data-q]')) { w.q = e.target.value; w.open = null; w.showAll = false; const pos = e.target.selectionStart; render(w, '[data-q]'); const i = w.slot.querySelector('[data-q]'); i.setSelectionRange(pos, pos); } },

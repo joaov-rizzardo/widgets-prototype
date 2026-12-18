@@ -67,7 +67,7 @@ níveis do ticker.
 | `limiteL2` | number | `17000000` | |
 | `freeFloat` | number | `4436172000` | |
 | `vencimento` | date \| null | `null` | O widget usa `null` |
-| `dataAtualizacao` | datetime | `2026-12-09T00:00` | Exibida como "Atualizado em 09/12/2026 às 00:00" |
+| `dataAtualizacao` | datetime | `2026-12-09T00:00` | Exibida como "Atualizado 09/12/2026 às 00:00" |
 | `ativosAcompanhados` | `{ listado: string[], balcao: string[] }` | `["PETR4","VALE3"]` | **Preferência do usuário: não existe hoje.** Precisa de persistência por usuário (§9) |
 
 Para o popover também é preciso listar os tickers que têm limite no mercado, com o Free Float de cada um.
@@ -89,10 +89,12 @@ Se algum campo não existir no backend, **não invente**: reporte.
 
 1. **Header** (mín. 60px, padding `12px 8px 12px 16px`):
    - ícone de marcador num quadrado navy de 32px, raio 4px;
-   - título "Limite de Posições" + contador "(N)" em peso 400;
-   - subtítulo 12px: "Listado · Atualizado em 09/12/2026 às 00:00" (o mercado sem a palavra "Mercado", para a data
-     caber inteira no mínimo);
+   - título "Limite de Posições", **sem contador** (a quantidade está no botão);
+   - subtítulo 12px: "Listado · Atualizado 09/12/2026 às 00:00" (sem "Mercado" e sem "em", para a data caber inteira no
+     mínimo);
    - à direita, o botão **+** (abre o popover, §5.3) e o botão **⋯** (menu de exportação, §5.4), ambos de 32px.
+     A **quantidade selecionada** no mercado atual fica num selo que flutua no canto superior direito do +: 18px de
+     altura, fundo `#0063de`, 10px/700 branco, borda branca de 2px. Com 0, o selo some.
 2. **Barra da visão** (fixa no topo do corpo ao rolar), nesta ordem:
    - select **Tipo de Limite**;
    - **Natureza**: dois botões-pílula, COMPRADO verde `#008750` e VENDIDO laranja `#cc4400`, preenchidos quando
@@ -120,7 +122,7 @@ Se algum campo não existir no backend, **não invente**: reporte.
 5. **"Mostrar mais N ativos"**: quando a lista não cabe na altura, ela para numa **linha inteira** (nunca cortada) e
    mostra o link. Ao clicar, todas as linhas aparecem (o corpo rola).
 6. **Footer** (44px):
-   - "VER TODOS →" (12px/700, maiúsculas, `#0063de`), que abre a página de origem;
+   - "ACESSAR TODOS →" (12px/700, maiúsculas, `#0063de`), que abre a página de origem;
    - à direita, "Visão: OPÇÃO AÇÃO · COMPRADO · AG1".
 
 **Card:** fundo branco, borda 1px `#e3e5e7`, raio 8px, sombra `0 1px 2px rgba(0,44,99,.06)`. A fonte é Mulish e
@@ -139,28 +141,28 @@ os tokens estão em `../../CLAUDE.md` §2.1. Se o repositório tiver variáveis 
 - O chevron abre e fecha o detalhe. Vários detalhes podem ficar abertos ao mesmo tempo.
 - O ✕ remove o ticker da lista do mercado atual.
 
-### 5.3 Popover "Adicionar ativos" (botão +)
+### 5.3 Popover "Selecionar ativos" (botão +)
 
 - **Posição:** abre **sobre o card**, preso ao botão +, com uma seta apontando para ele.
   - Largura `min(300px, card − 52px)`; altura máxima igual ao card menos o header. A lista rola por dentro.
   - Não empurra a tabela nem sai do card.
 - **Conteúdo:**
-  - título "Adicionar ativos" e um ✕ para fechar;
+  - título "Selecionar ativos" e um ✕ para fechar;
   - campo "Ativo (ticker)", com placeholder "Buscar ticker";
-  - a linha "Mercado Listado · **N** na lista";
+  - a linha "Mercado Listado · **N** selecionados";
   - a lista dos tickers com limite no mercado atual, em ordem alfabética. Cada item tem um checkbox (marcado se o
     ticker já está na lista), o ticker em 700 e o Free Float compacto.
 - **Busca:** filtra por "contém", põe primeiro os tickers que **começam** com o termo e destaca o trecho digitado.
 - **Clicar num item** adiciona o ticker (no **topo** da lista) ou o remove. O popover continua aberto e a tabela
-  atrás se atualiza.
+  atrás e a quantidade do botão se atualizam.
 - **Teclado:**
   - Enter no campo adiciona o primeiro item ainda não marcado;
   - ↓ leva à lista, ↑/↓ navegam, e ↑ no primeiro item volta ao campo.
 - **Sem resultado:** "Nenhum limite para **XPTO** no Mercado Listado." e, abaixo, "Confira o ticker ou troque o
   mercado no card."
-- **Fechar:** Esc, ✕ ou clique fora; o foco volta ao +. Um clique num controle do card fora do popover fecha o
+- **Fechar:** Esc, ✕ ou clique fora; com Esc ou ✕, o foco volta ao botão +. Um clique num controle do card fora do popover fecha o
   popover **e** executa aquele clique.
-- O botão "Adicionar ativo" do estado vazio abre o mesmo popover.
+- O botão "Selecionar ativos" do estado vazio abre o mesmo popover.
 
 ### 5.4 Menu ⋯ (só exportação)
 
@@ -181,8 +183,8 @@ Implemente todos. Os textos são estes:
 | Estado | O que aparece |
 |---|---|
 | **Normal** | Como em §4. |
-| **Carregando** | Barra da visão desabilitada + skeleton de 6 linhas (ticker à esquerda, valor à direita, cinza `#e9ecef` com brilho). `aria-busy="true"` no card; o + e o ⋯ ficam desabilitados. |
-| **Vazio** (lista sem tickers) | Ícone de marcador com +. "Nenhum ativo acompanhado." / "Adicione os tickers que você negocia para ver os limites deles aqui." / botão outline "+ ADICIONAR ATIVO" (abre o popover). Sem barra da visão. |
+| **Carregando** | Barra da visão desabilitada + skeleton de 6 linhas (ticker à esquerda, valor à direita, cinza `#e9ecef` com brilho). `aria-busy="true"` no card; o + (sem selo) e o ⋯ ficam desabilitados. |
+| **Vazio** (lista sem tickers) | Ícone de marcador com +. "Nenhum ativo selecionado." / "Selecione os tickers que você negocia para ver os limites deles aqui." / botão outline "SELECIONAR ATIVOS" (abre o popover). O + fica sem selo. Sem barra da visão. |
 | **Erro** | Sem barra da visão. Ícone de alerta. "Não foi possível carregar os limites." / "Verifique a conexão e tente de novo." / botão outline "TENTAR NOVAMENTE". Só este widget falha; o painel continua. |
 
 ## 7. Propriedades configuráveis (configuração do painel)
@@ -210,7 +212,7 @@ São o **valor inicial**. O usuário muda mercado, visão e lista dentro do card
 - Rótulos dos botões:
   - ✕ da linha: "Deixar de acompanhar PETR4";
   - chevron da linha: "Ver PETR4 por nível de agregação", com `aria-expanded`;
-  - botão +: `aria-haspopup="dialog"`, `aria-expanded` e `aria-controls`;
+  - botão +: "Selecionar ativos, 6 selecionados", `aria-haspopup="dialog"`, `aria-expanded` e `aria-controls`;
   - itens do popover: botões com `aria-pressed`.
 - O popover tem `role="dialog"` e `aria-labelledby`.
 - O "nenhum limite" do popover usa `role="status"`.
@@ -222,7 +224,7 @@ São o **valor inicial**. O usuário muda mercado, visão e lista dentro do card
 - **Sugestões (não existem na página hoje):**
   - **Lista de ativos acompanhados por usuário:** precisa de persistência no backend.
   - **Exportar só a lista:** a página exporta a consulta ou a base completa.
-  - **Abrir a página já filtrada pelo ativo:** exigiria que a página aceitasse filtros pela URL. Hoje "Ver todos"
+  - **Abrir a página já filtrada pelo ativo:** exigiria que a página aceitasse filtros pela URL. Hoje "Acessar todos"
     abre a página sem filtro.
 - **Pontos em aberto:**
   - o que aparece como "Ativo Objeto" nas linhas de SWAP e NDF;
@@ -241,7 +243,7 @@ São o **valor inicial**. O usuário muda mercado, visão e lista dentro do card
 3. Teste o popover e o menu só com o teclado.
 4. Abra os três arquivos exportados (CSV no Excel com os acentos corretos; XLSX abre sem aviso).
 5. Escreva testes para: a formatação pt-BR (L1/L2 por extenso, Free Float compacto), a troca de mercado (§2.3),
-   o "—" de tipo que não se aplica, "Mostrar mais", adicionar/remover pelo popover e cada estado.
+   o "—" de tipo que não se aplica, "Mostrar mais", a quantidade no botão ao selecionar, desmarcar e trocar de mercado, e cada estado.
 
 **Ao entregar, informe:**
 - os arquivos criados e alterados;
